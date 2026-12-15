@@ -3,140 +3,386 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Vektor (beta) · free motion software for DIY sim rigs</title>
+<title>Vektor (beta), free motion software for DIY sim rigs</title>
 <meta name="description" content="Vektor is a free Windows app that turns game telemetry into motion for DIY motion simulator rigs: four-actuator rigs like the SFX-100, rotary and linear 6DOF platforms, and rigs imported from CAD.">
+<meta property="og:title" content="Vektor (beta): if you built it, Vektor can move it">
+<meta property="og:description" content="Free motion software for DIY sim rigs. 4DOF, rotary and linear 6DOF, desktop servo models, or your own design from CAD.">
+<meta property="og:image" content="https://anwarokhan.github.io/vektor/img/drive.jpg">
 <link rel="icon" href="img/vektor.svg">
+<link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-:root{--bg:#070b14;--panel:#0e1526;--line:#1d2840;--text:#e6edf8;--mut:#8a97b0;--cyan:#22d3ee;--violet:#7c3aed;--amber:#f5a524}
+/* Archivo by Omnibus-Type, SIL Open Font License (fonts/OFL.txt), served from this site */
+@font-face{font-family:Archivo;font-style:normal;font-display:swap;font-weight:100 900;font-stretch:62% 125%;
+  src:url(fonts/archivo.woff2) format("woff2-variations"),url(fonts/archivo.woff2) format("woff2")}
+:root{
+  /* page */
+  --asphalt:#0F141B; --pit:#151C26; --pit2:#1B2430; --seam:#232D3A; --seam2:#2E3A4A;
+  --chalk:#E8EEF5; --concrete:#8B98AA; --cyan:#22D3EE; --kerb:#F0443A; --amber:#F5A524;
+  /* what the rig drawing reads (same names as the app's themes) */
+  --bg:var(--asphalt); --panel:var(--pit); --panel2:var(--pit2); --line:var(--seam); --line2:var(--seam2);
+  --text:var(--chalk); --mut:var(--concrete); --dim:#6B7788; --acc:var(--cyan); --acc2:#A78BFA; --warn:var(--amber); --ok:#34D399;
+  --rig-metal:#586475; --rig-frame:#26313f; --rig-chrome:#d1d8e2; --rig-seat:#232d3a;
+  --wide:"wdth" 125; --narrow:"wdth" 75;
+}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
-body{margin:0;background:radial-gradient(1200px 600px at 80% -10%,rgba(124,58,237,.18),transparent 60%),radial-gradient(900px 500px at 0% 10%,rgba(34,211,238,.10),transparent 60%),var(--bg);
-  color:var(--text);font:16px/1.6 "Segoe UI Variable Text","Segoe UI",Inter,system-ui,sans-serif}
-a{color:var(--cyan)}
-.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
-header{display:flex;align-items:center;justify-content:space-between;padding:22px 0}
-.brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--text)}
-.brand img{width:38px;height:38px}
-.brand b{letter-spacing:.32em;font-size:18px}
-nav a{color:var(--mut);text-decoration:none;margin-left:22px;font-size:14px}
-nav a:hover{color:var(--text)}
-.hero{display:grid;grid-template-columns:1.05fr 1fr;gap:44px;align-items:center;padding:48px 0 30px}
-h1{font-size:clamp(34px,5vw,54px);line-height:1.05;margin:0 0 18px;letter-spacing:-.02em}
-h1 span{background:linear-gradient(90deg,var(--cyan),var(--violet));-webkit-background-clip:text;background-clip:text;color:transparent}
-.lead{color:#c3cde0;font-size:18px;max-width:34em}
-.cta{display:flex;flex-wrap:wrap;gap:12px;margin:26px 0 10px}
-.btn{display:inline-flex;align-items:center;gap:10px;padding:14px 22px;border-radius:12px;font-weight:700;text-decoration:none;font-size:16px}
-.btn.primary{background:var(--cyan);color:#04121a;box-shadow:0 10px 30px rgba(34,211,238,.25)}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--asphalt);color:var(--chalk);font-family:Archivo,"Segoe UI",system-ui,sans-serif;font-size:17px;line-height:1.6;
+  font-variation-settings:"wdth" 100;-webkit-font-smoothing:antialiased}
+a{color:var(--cyan);text-underline-offset:3px}
+a:focus-visible,button:focus-visible,canvas:focus-visible{outline:2px solid var(--cyan);outline-offset:3px;border-radius:6px}
+img{max-width:100%;display:block}
+.wrap{max-width:1240px;margin:0 auto;padding:0 32px}
+
+/* beta notice: a strip of kerb along its bottom edge */
+.betabar{position:relative;background:var(--pit);color:var(--chalk);font-size:14.5px;padding:10px 32px 12px;text-align:center}
+.betabar::after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;
+  background:repeating-linear-gradient(90deg,var(--kerb) 0 28px,#F4F6F8 28px 56px)}
+
+header{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:22px 0}
+.brand{display:flex;align-items:center;gap:12px;color:var(--chalk);text-decoration:none}
+.brand img{width:34px;height:34px}
+.brand b{font-size:21px;font-weight:800;font-variation-settings:var(--wide);letter-spacing:.06em}
+.tag-beta{font-size:12px;font-weight:700;color:var(--asphalt);background:var(--chalk);border-radius:4px;padding:1px 6px;margin-left:2px}
+nav{display:flex;gap:26px;align-items:center}
+nav a{color:var(--concrete);text-decoration:none;font-size:15px}
+nav a:hover{color:var(--chalk)}
+nav .get{color:var(--asphalt);background:var(--cyan);padding:8px 14px;border-radius:8px;font-weight:700}
+nav .get:hover{color:var(--asphalt);filter:brightness(1.08)}
+
+/* hero: the app's own rig viewer is the picture */
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:48px;align-items:center;padding:28px 0 56px}
+h1{font-size:clamp(40px,4.9vw,70px);line-height:.98;font-weight:850;font-variation-settings:"wdth" 118;letter-spacing:-.025em;margin:0 0 26px;text-wrap:balance}
+.lead{font-size:19px;line-height:1.55;color:#C9D2DE;margin:0 0 30px;max-width:31em}
+.cta{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+.btn{display:inline-flex;align-items:center;gap:10px;padding:15px 24px;border-radius:10px;font-weight:700;font-size:17px;text-decoration:none}
+.btn.primary{background:var(--cyan);color:var(--asphalt)}
 .btn.primary:hover{filter:brightness(1.08)}
-.btn.ghost{border:1px solid var(--line);color:var(--text);background:rgba(255,255,255,.02)}
-.small{color:var(--mut);font-size:13.5px}
-.shot{border-radius:16px;border:1px solid var(--line);overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.45);background:var(--panel)}
-.shot img{display:block;width:100%;height:auto}
-section{padding:46px 0}
-h2{font-size:28px;margin:0 0 8px;letter-spacing:-.01em}
-.sub{color:var(--mut);margin:0 0 26px;max-width:46em}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
-.card{background:linear-gradient(180deg,rgba(255,255,255,.03),transparent),var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px}
-.card h3{margin:0 0 6px;font-size:16.5px}
-.card p{margin:0;color:#b6c1d6;font-size:14.5px}
-.pair{display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:center}
-.list{margin:0;padding-left:20px;color:#c3cde0}
-.list li{margin:6px 0}
-.steps{counter-reset:s;display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
-.step{position:relative;padding:20px 18px 18px 26px;border-left:2px solid var(--line)}
-.step:before{counter-increment:s;content:counter(s);position:absolute;left:-14px;top:16px;width:26px;height:26px;border-radius:50%;background:var(--bg);border:2px solid var(--cyan);
-  display:grid;place-items:center;font-size:12px;font-weight:800;color:var(--cyan)}
-.step h3{margin:0 0 4px;font-size:15.5px}
-.step p{margin:0;color:#b6c1d6;font-size:14px}
-.warn{border:1px solid rgba(245,165,36,.4);background:rgba(245,165,36,.06);border-radius:14px;padding:18px 20px;color:#f3dcae}
-.warn b{color:var(--amber)}
-footer{border-top:1px solid var(--line);margin-top:30px;padding:26px 0 40px;color:var(--mut);font-size:13px}
-footer p{margin:6px 0}
-@media (max-width:900px){.hero,.pair{grid-template-columns:1fr}.grid{grid-template-columns:1fr 1fr}.steps{grid-template-columns:1fr 1fr}}
-@media (max-width:560px){.grid,.steps{grid-template-columns:1fr}nav{display:none}}
-.betabar{background:linear-gradient(90deg,rgba(124,58,237,.35),rgba(34,211,238,.25));color:#e6fbff;text-align:center;font-size:14px;padding:9px 16px;border-bottom:1px solid rgba(255,255,255,.08)}
-.brand .beta{margin-left:8px;font-size:10px;letter-spacing:.14em;font-weight:700;color:#22D3EE;border:1px solid #22D3EE;border-radius:5px;padding:1px 6px;vertical-align:middle}
+.btn.plain{color:var(--chalk);padding:15px 6px}
+.btn.plain:hover{color:var(--cyan)}
+.fine{color:var(--concrete);font-size:14.5px;margin:16px 0 0}
+
+.stage{position:relative;background:
+   radial-gradient(70% 60% at 50% 62%,rgba(34,211,238,.10),transparent 70%),var(--pit);
+  border:1px solid var(--seam);border-radius:18px;overflow:hidden}
+.stage canvas{display:block;width:100%;height:540px;cursor:grab;touch-action:pan-y}
+.stage canvas:active{cursor:grabbing}
+.readout{position:absolute;left:20px;top:16px;display:flex;gap:22px;pointer-events:none;font-variant-numeric:tabular-nums}
+.readout div{display:flex;flex-direction:column;line-height:1.2}
+.readout small{color:var(--concrete);font-size:12.5px}
+.readout b{font-size:19px;font-weight:650;font-variation-settings:var(--narrow)}
+.stage .scaled{position:absolute;left:16px;bottom:72px;font-size:12.5px;color:var(--concrete);background:rgba(15,20,27,.7);border:1px solid var(--seam2);border-radius:6px;padding:3px 8px}
+.stage .scaled[hidden]{display:none}
+.rigpick{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding:10px;border-top:1px solid var(--seam);background:var(--pit)}
+.rigpick button{flex:1 0 auto;font:inherit;font-size:14px;font-weight:600;color:var(--concrete);background:transparent;border:0;border-radius:8px;padding:9px 12px;cursor:pointer;white-space:nowrap}
+.rigpick button:hover{color:var(--chalk);background:var(--pit2)}
+.rigpick button[aria-pressed="true"]{color:var(--asphalt);background:var(--chalk)}
+.stagenote{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;color:var(--concrete);font-size:14px;margin:12px 4px 0}
+
+/* sections */
+section{padding:84px 0;border-top:1px solid var(--seam)}
+h2{font-size:clamp(32px,3.6vw,48px);line-height:1;font-weight:800;font-variation-settings:var(--wide);letter-spacing:-.02em;margin:0 0 18px;text-wrap:balance}
+h3{font-size:19px;font-weight:700;margin:0 0 6px;line-height:1.3}
+.intro{color:#C9D2DE;font-size:18.5px;max-width:36em;margin:0}
+.split{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:56px}
+
+.kinds{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:0 40px}
+.kinds li{padding:20px 0;border-bottom:1px solid var(--seam)}
+.kinds p{margin:0;color:#B9C3D0;font-size:16px}
+.kinds button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+.kinds button h3{display:inline;border-bottom:1px dashed var(--seam2)}
+.kinds button:hover h3{border-bottom-color:var(--cyan)}
+.controllers{margin:28px 0 0;color:#B9C3D0;font-size:16px;max-width:46em}
+
+.screen{margin:0;border-radius:14px;overflow:hidden;border:1px solid var(--seam);background:var(--pit)}
+figcaption{color:var(--concrete);font-size:14.5px;margin:12px 2px 0}
+.bigshot{margin-top:44px}
+
+.does{display:grid;grid-template-columns:1fr 1fr;gap:0 48px;margin:40px 0 0}
+.does div{padding:22px 0;border-top:1px solid var(--seam)}
+.does p{margin:0;color:#B9C3D0;font-size:16px}
+.twoshots{display:grid;grid-template-columns:7fr 5fr;gap:20px;margin-top:48px;align-items:start}
+
+.games{width:100%;border-collapse:collapse;margin-top:8px;font-size:16px}
+.games th{text-align:left;font-weight:600;color:var(--concrete);font-size:14px;padding:0 0 10px}
+.games td{padding:14px 16px 14px 0;border-top:1px solid var(--seam);color:#C9D2DE;vertical-align:top}
+.games td:first-child{color:var(--chalk);font-weight:650}
+
+.steps{list-style:none;counter-reset:s;margin:40px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:28px}
+.steps li{counter-increment:s}
+.steps li::before{content:counter(s);display:block;font-size:54px;line-height:1;font-weight:850;font-variation-settings:var(--wide);color:var(--seam2);margin-bottom:14px}
+.steps p{margin:0;color:#B9C3D0;font-size:16px}
+.data{color:var(--concrete);font-size:15px;margin:34px 0 0}
+
+.terms{display:grid;grid-template-columns:1fr 1fr;gap:48px}
+.terms p{color:#C9D2DE;margin:0 0 14px}
+.careful{border-left:6px solid;border-image:repeating-linear-gradient(180deg,var(--kerb) 0 22px,#F4F6F8 22px 44px) 6;padding:4px 0 4px 24px}
+
+footer{border-top:1px solid var(--seam);padding:34px 0 56px;color:var(--concrete);font-size:14.5px}
+footer p{margin:6px 0;max-width:62em}
+
+@media (max-width:1000px){
+  .hero,.split,.terms{grid-template-columns:minmax(0,1fr)}
+  .hero{gap:32px}
+  .stage canvas{height:440px}
+  .steps{grid-template-columns:1fr 1fr}
+  .twoshots{grid-template-columns:1fr}
+}
+@media (max-width:640px){
+  .wrap{padding:0 20px}
+  nav a:not(.get){display:none}
+  .kinds,.does{grid-template-columns:minmax(0,1fr)}
+  .games{font-size:15px}
+  .steps{grid-template-columns:minmax(0,1fr)}
+  .stage canvas{height:360px}
+  .readout{gap:14px}
+  .readout b{font-size:16px}
+  section{padding:64px 0}
+  .games td:nth-child(3){display:none}
+  .games th:nth-child(3){display:none}
+}
 </style>
 </head>
 <body>
 <div class="betabar">Vektor is in <b>beta testing</b>. It works, but it's still being tested, so expect bugs and keep your rig's emergency stop in reach.</div>
 <div class="wrap">
   <header>
-    <a class="brand" href="#"><img src="img/vektor.svg" alt=""><b>VEKTOR</b><span class="beta">BETA</span></a>
-    <nav><a href="#features">Features</a><a href="#rigs">Rigs and games</a><a href="#install">Install</a><a href="https://github.com/anwarokhan/vektor">Source</a></nav>
+    <a class="brand" href="#top" aria-label="Vektor, beta"><img src="img/vektor.svg" alt=""><b>VEKTOR</b><span class="tag-beta">beta</span></a>
+    <nav aria-label="Page"><a href="#rigs">Rigs</a><a href="#features">Features</a><a href="#games">Games</a><a href="#install">Install</a><a href="https://github.com/anwarokhan/vektor">Source</a>
+      <a class="get" href="https://github.com/anwarokhan/vektor/releases/latest/download/Vektor-Setup.exe">Download</a></nav>
   </header>
 
+  <main id="top">
   <div class="hero">
     <div>
-      <h1>Motion for your <span>DIY sim rig</span>, free.</h1>
-      <p class="lead">Vektor reads what your car or plane is doing in the game and moves your rig to match. It runs any rig it can draw: four-actuator rigs like the SFX-100, rotary and linear 6DOF platforms, little desktop servo models, or your own design straight from CAD. You watch your rig move on screen before you ever arm it, and it costs nothing.</p>
+      <h1>If you built it, Vektor can move it.</h1>
+      <p class="lead">Vektor is a free Windows app that reads what your car or plane is doing in the game and moves your motion rig to match. Four actuators or six, rotary arms or linear, full size or on your desk: if Vektor can draw your rig, it can drive it. The rig moving here is the app's own viewer, running in your browser.</p>
       <div class="cta">
         <a class="btn primary" href="https://github.com/anwarokhan/vektor/releases/latest/download/Vektor-Setup.exe">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
           Download for Windows</a>
-        <a class="btn ghost" href="https://github.com/anwarokhan/vektor/releases">All versions</a>
+        <a class="btn plain" href="https://github.com/anwarokhan/vektor/releases">Other versions</a>
       </div>
-      <p class="small">Version 0.9.0 beta · Windows 10 and 11, 64-bit · free for personal use</p>
+      <p class="fine">Version 0.9.0 beta for Windows 10 and 11, 64-bit. Free for personal use.</p>
     </div>
-    <div class="shot"><img src="img/drive.jpg" alt="Vektor's Drive page: a 4DOF rig drawn to scale, following a replayed lap, with g-forces and axis meters" width="1440" height="900"></div>
+    <div>
+      <div class="stage">
+        <canvas id="rig" tabindex="0" role="img" aria-label="Vektor's rig viewer drawing a 4DOF actuator rig moving through a lap"></canvas>
+        <div class="readout" aria-hidden="true">
+          <div><small>Pitch</small><b id="roPitch">+0.0°</b></div>
+          <div><small>Roll</small><b id="roRoll">+0.0°</b></div>
+          <div><small>Heave</small><b id="roHeave">+0.0 mm</b></div>
+        </div>
+        <span class="scaled" id="roScaled" hidden>Drawn 3× so you can see it</span>
+        <div class="rigpick" role="group" aria-label="Rig to show" id="rigpick"></div>
+      </div>
+      <div class="stagenote"><span id="rigNote"></span><span>Drag to turn it.</span></div>
+    </div>
   </div>
 
+  <section id="rigs">
+    <div class="split">
+      <div>
+        <h2>Rigs it runs</h2>
+        <p class="intro">Vektor draws your rig to scale and works out every actuator from the same numbers it draws with. So the rule is simple: whatever it can show, it can move.</p>
+      </div>
+      <div>
+        <ul class="kinds">
+          <li><button type="button" data-show="4dof"><h3>4DOF actuators</h3></button><p>Four linear actuators wherever they sit under your frame, SFX-100 style, for heave, pitch and roll.</p></li>
+          <li><button type="button" data-show="rotary"><h3>Rotary 6DOF</h3></button><p>Six motors with crank arms swinging out or in, including wide-top frames for big cockpits.</p></li>
+          <li><button type="button" data-show="linear"><h3>Linear 6DOF</h3></button><p>Six linear actuators in 6-6, 6-3 or 3-3 layouts, from crossed pairs to the classic octahedron.</p></li>
+          <li><h3>Desktop servo models</h3><p>Small hobby-servo Stewart platforms about 20 cm across, drawn and driven to their own scale.</p></li>
+          <li><h3>Your own design</h3><p>Import a STEP file from Fusion, SolidWorks, Onshape, Inventor or FreeCAD and Vektor builds the rig from it, actuators, seat and all.</p></li>
+          <li><h3>Several rigs at once</h3><p>Keep every rig you've built side by side in the garage and mark one as your default.</p></li>
+        </ul>
+        <p class="controllers">4-actuator rigs run the SFX4 ESP32 firmware that comes with Vektor, set up like a stock SFX-100 (100 pulses per mm, 100 mm/s). 6DOF rigs work with any controller that reads the open 6-axis serial format, like the open-source rotary controller, and you can change the axis order and direction to match yours.</p>
+      </div>
+    </div>
+    <figure class="screen bigshot"><img src="img/garage.jpg" alt="Vektor's garage, with saved 4DOF and 6DOF rigs drawn to scale" loading="lazy" width="1440" height="900"></figure>
+    <figcaption>The garage keeps each rig you set up, drawn from its own measurements.</figcaption>
+  </section>
+
   <section id="features">
-    <h2>What it does</h2>
-    <p class="sub">I started Vektor to run my own rig without paid motion software, and kept going until it did everything I wanted. Most of it is about seeing what your rig will do before it does it.</p>
-    <div class="grid">
-      <div class="card"><h3>Your rig, on screen</h3><p>A true-scale model of your frame, actuators, seat and wheel follows the game live. Switch between real movement and a scaled view that makes small moves easy to see.</p></div>
-      <div class="card"><h3>Import your CAD</h3><p>Drop in a STEP file of your rig from Fusion, SolidWorks, Onshape, Inventor or FreeCAD and Vektor works out the geometry, the actuators and where your seat sits.</p></div>
-      <div class="card"><h3>Styles sized to your rig</h3><p>About twenty ways a game can feel, from Comfort to Rally gravel, each fitted to the stroke your rig actually has so it never runs out of travel.</p></div>
-      <div class="card"><h3>Safety first</h3><p>Nothing moves until you arm it. STOP and Esc park the rig at once, motion fades in and out, and the rig parks itself when the game goes quiet.</p></div>
-      <div class="card"><h3>HUD and stream view</h3><p>A small panel over your game shows the rig and your g-forces. A transparent version drops straight into OBS for viewers.</p></div>
-      <div class="card"><h3>Sessions and replays</h3><p>Record a drive, replay it on any rig, and see your hardest braking and cornering. A made-up demo lap lets you try it with no game running.</p></div>
+    <h2>See it before it moves</h2>
+    <p class="intro">I started Vektor to run my own rig without paid motion software, and kept going until it did everything I wanted. Most of it comes down to knowing what your rig will do before it does it.</p>
+    <figure class="screen bigshot"><img src="img/drive.jpg" alt="Vektor's Drive page: a 4DOF rig drawn to scale following a replayed lap, with g-forces and axis meters" loading="lazy" width="1440" height="900"></figure>
+    <figcaption>The Drive page during a replayed lap: the rig, the g-forces, and what each axis is asking for.</figcaption>
+    <div class="does">
+      <div><h3>Your rig, live on screen</h3><p>A true-scale model of your frame, actuators, seat and wheel follows the game. Switch between real movement and a scaled view that makes small moves easy to see.</p></div>
+      <div><h3>Styles fitted to your stroke</h3><p>About twenty ways a game can feel, from Comfort to Rally gravel, each sized to the travel your rig actually has so it doesn't run out.</p></div>
+      <div><h3>A setup wizard</h3><p>It walks you through the rig, the controller and which way each axis moves, one slow, small movement at a time.</p></div>
+      <div><h3>Nothing moves until you arm it</h3><p>STOP and Esc park the rig at once, motion fades in and out, and the rig parks itself when the game goes quiet.</p></div>
+      <div><h3>HUD and stream view</h3><p>A small panel over your game shows the rig and your g-forces. A see-through version drops straight into OBS.</p></div>
+      <div><h3>Recordings and replays</h3><p>Record a drive, replay it on any rig, run the same lap through two styles side by side, and look back at the last minute whenever you press STOP.</p></div>
+    </div>
+    <div class="twoshots">
+      <figure class="screen"><img src="img/styles.jpg" alt="Vektor's motion styles page" loading="lazy"></figure>
+      <figure class="screen"><img src="img/hud.jpg" alt="Vektor's in-game HUD showing the rig and g-forces" loading="lazy"></figure>
     </div>
   </section>
 
-  <section id="rigs">
-    <div class="pair">
+  <section id="games">
+    <div class="split">
       <div>
-        <h2>Rigs and games</h2>
-        <ul class="list">
-          <li><b>4DOF:</b> four linear actuators wherever they sit under your frame, SFX-100 style (heave, pitch and roll).</li>
-          <li><b>6DOF:</b> Stewart platforms with rotary arms swinging in or out, wide-top frames, linear actuators in 6-6, 6-3 or 3-3 layouts, and small desktop servo models.</li>
-          <li><b>Your own design:</b> import a STEP file and Vektor builds the rig from it, actuators, seat and all.</li>
-          <li><b>Controllers:</b> 4-actuator rigs run the SFX4 ESP32 firmware that comes with Vektor. 6DOF rigs work with any controller that reads the open 6-axis serial format, like the stock open-source rotary controller, and you can change the axis order and direction to match yours.</li>
-          <li><b>Games:</b> Assetto Corsa, Assetto Corsa Competizione, DiRT Rally 2.0, EA SPORTS WRC, F1 25, Ace Combat 7 and Ace Combat 8, with more on the way.</li>
-          <li>Several rigs saved side by side, with one marked as your default.</li>
-        </ul>
+        <h2>Games</h2>
+        <p class="intro">More are on the way. Ace Combat has no telemetry, so Vektor turns your stick or pad into motion with a small flight model instead.</p>
       </div>
-      <div class="shot"><img src="img/rig-6dof.jpg" alt="A rotary 6DOF platform drawn by Vektor, one of the rig types it can show and drive" loading="lazy"></div>
+      <table class="games">
+        <thead><tr><th scope="col">Game</th><th scope="col">How Vektor gets data</th><th scope="col">What you set up</th></tr></thead>
+        <tbody>
+          <tr><td>Assetto Corsa</td><td>Shared memory</td><td>Nothing</td></tr>
+          <tr><td>Assetto Corsa Competizione</td><td>Shared memory</td><td>Nothing</td></tr>
+          <tr><td>DiRT Rally 2.0</td><td>UDP telemetry</td><td>One settings file, with steps in the app</td></tr>
+          <tr><td>EA SPORTS WRC</td><td>UDP telemetry</td><td>One click in the app</td></tr>
+          <tr><td>F1 25</td><td>UDP telemetry</td><td>The game's telemetry settings</td></tr>
+          <tr><td>Ace Combat 7 and 8</td><td>Your stick or pad</td><td>Nothing</td></tr>
+        </tbody>
+      </table>
     </div>
   </section>
 
   <section id="install">
     <h2>Installing</h2>
-    <p class="sub">It installs like any other Windows program and shows up in Settings › Apps, so you can remove it from there too.</p>
-    <div class="steps">
-      <div class="step"><h3>Download</h3><p>Get <b>Vektor-Setup.exe</b> with the button above.</p></div>
-      <div class="step"><h3>Run it</h3><p>If Windows says it protected your PC, click <b>More info</b>, then <b>Run anyway</b>. This version isn't code-signed yet.</p></div>
-      <div class="step"><h3>Pick your options</h3><p>Desktop shortcut, and whether Vektor starts with Windows and waits in the tray.</p></div>
-      <div class="step"><h3>Set up your rig</h3><p>Open the Rig page, enter or import your rig, and watch it move with the demo lap before you arm anything.</p></div>
-    </div>
-    <p class="small" style="margin-top:18px">Your settings, rigs and recordings live in %APPDATA%\Vektor and stay there if you uninstall.</p>
+    <p class="intro">It installs like any other Windows program and shows up in Settings, Apps, so you can remove it from there too.</p>
+    <ol class="steps">
+      <li><h3>Download</h3><p>Get Vektor-Setup.exe with the button at the top.</p></li>
+      <li><h3>Run it</h3><p>If Windows says it protected your PC, click More info, then Run anyway. This beta isn't code-signed yet.</p></li>
+      <li><h3>Pick your options</h3><p>A desktop shortcut, and whether Vektor starts with Windows and waits in the tray.</p></li>
+      <li><h3>Set up your rig</h3><p>Run the setup wizard or import your CAD, then watch the rig move with the demo lap before you arm anything.</p></li>
+    </ol>
+    <p class="data">Your settings, rigs and recordings live in %APPDATA%\Vektor and stay there if you uninstall.</p>
   </section>
 
   <section id="licence">
-    <h2>Free for personal use</h2>
-    <p class="sub">Vektor is free to download and use on your own rig. Please don't sell it, use it in a paid business, or re-upload it anywhere else. If you want to share it, send people a link to this page so they always get the latest beta. The source code is public so you can see exactly what it sends to your rig. The full terms are in the <a href="https://github.com/anwarokhan/vektor/blob/main/LICENSE.txt">licence</a>.</p>
+    <div class="terms">
+      <div>
+        <h2>Free for personal use</h2>
+        <p>Vektor is free to download and use on your own rig. Please don't sell it, use it in a paid business, or re-upload it anywhere else. If you want to share it, send people a link to this page so they always get the latest beta.</p>
+        <p>The source code is public, so you can see exactly what it sends to your rig. The full terms are in the <a href="https://github.com/anwarokhan/vektor/blob/main/LICENSE.txt">licence</a>.</p>
+      </div>
+      <div class="careful">
+        <h2>Be careful</h2>
+        <p>This is a beta, and motion rigs are powerful machines. Keep an emergency stop that cuts power to the drives within reach, keep your hand near STOP the first few times, test with the demo lap at low intensity, and keep people and pets clear of the frame.</p>
+        <p>Vektor is provided as is, with no warranty.</p>
+      </div>
+    </div>
   </section>
-
-  <section>
-    <div class="warn"><b>Beta, and motion rigs are powerful machines.</b> Keep your hand near STOP the first few times, test with the demo lap at low intensity, and keep people and pets clear of the frame. Vektor is provided as is, with no warranty.</div>
-  </section>
+  </main>
 
   <footer>
-    <p>Made by Anwar Khan · <a href="https://anwarokhan.github.io">anwarokhan.github.io</a></p>
+    <p>Made by Anwar Khan. <a href="https://anwarokhan.github.io">anwarokhan.github.io</a></p>
     <p>6DOF support works with the open-source rotary Stewart controller by <a href="https://github.com/knaufinator/6DOF-Rotary-Stewart-Motion-Simulator">Christopher Knauf (knaufinator)</a>.</p>
     <p>Vektor is an independent, free project. It isn't affiliated with or endorsed by any game developer or publisher, or by Valve, Epic Games, Microsoft or GOG. Game names are trademarks of their owners and are used only to say which games Vektor works with.</p>
   </footer>
 </div>
+
+<script src="js/rigmath.js"></script>
+<script src="js/rigview.js"></script>
+<script src="js/rigs.js"></script>
+<script>
+(() => {
+  "use strict";
+  const D = window.VEKTOR_RIGS, canvas = document.getElementById("rig");
+  if (!D || !window.RigView) { canvas.closest(".stage").hidden = true; return; }
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  const view = new RigView(canvas, { id: "site-hero", interactive: false, chrome: false, tiny: true, zoom: 0.86 });
+  view.labels = false; view.showG = false;
+  const pick = document.getElementById("rigpick"), note = document.getElementById("rigNote");
+  const ro = { pitch: document.getElementById("roPitch"), roll: document.getElementById("roRoll"), heave: document.getElementById("roHeave") };
+  const scaled = document.getElementById("roScaled");
+  const START = { az: -138, el: 22 };
+  let current = null;
+
+  function show(id) {
+    const r = D.rigs.find(x => x.id === id) || D.rigs[0];
+    const cfg = JSON.parse(JSON.stringify(r.cfg));
+    if (cfg.kind !== "sfx4") cfg.cad = D.cad;
+    view.cockpit = r.cockpit !== false;          // the desktop model has no seat: a full-size cockpit on it would look silly
+    view.setRig(cfg);
+    view.fitStatic();
+    view.cam.az = START.az; view.cam.el = START.el; view.cam.pan = [0, 0, 0];
+    view.dirty = true;
+    current = r;
+    note.textContent = r.note;
+    scaled.hidden = !(view.mag > 1);
+    scaled.textContent = `Drawn ${view.mag}× so you can see it. The numbers are real.`;
+    canvas.setAttribute("aria-label", `Vektor's rig viewer drawing a ${r.name} rig moving through a lap`);
+    for (const b of pick.children) b.setAttribute("aria-pressed", String(b.dataset.id === r.id));
+    if (still.matches) paintStill();
+  }
+  for (const r of D.rigs) {
+    const b = document.createElement("button");
+    b.type = "button"; b.dataset.id = r.id; b.textContent = r.name; b.setAttribute("aria-pressed", "false");
+    b.addEventListener("click", () => show(r.id));
+    pick.append(b);
+  }
+  for (const b of document.querySelectorAll("[data-show]"))
+    b.addEventListener("click", () => { show(b.dataset.show); document.querySelector(".hero").scrollIntoView({ behavior: still.matches ? "auto" : "smooth" }); });
+
+  /* A made-up lap: braking into corners, turning both ways, throttle out, a few bumps. Each axis is -1..1,
+     the same normalised pose the app hands its viewer. */
+  const LAP = 18;
+  const bump = (t, at, w) => Math.exp(-((t - at) * (t - at)) / (2 * w * w));
+  function pose(t) {
+    const u = t % LAP;
+    const corner = 0.9 * bump(u, 3.6, 0.9) - 0.85 * bump(u, 8.4, 1.1) + 0.7 * bump(u, 13.2, 0.7) - 0.55 * bump(u, 15.6, 0.6);
+    const brake = 0.9 * bump(u, 2.4, 0.35) + 0.8 * bump(u, 7.0, 0.4) + 0.65 * bump(u, 12.2, 0.3);
+    const gas = 0.5 * bump(u, 5.0, 0.7) + 0.5 * bump(u, 10.2, 0.8) + 0.45 * bump(u, 17.0, 0.8);
+    const road = 0.18 * Math.sin(u * 9.1) * Math.sin(u * 1.7) + 0.35 * bump(u, 11.0, 0.12) - 0.3 * bump(u, 11.25, 0.1);
+    return { surge: 0.8 * (gas - brake), sway: -0.8 * corner, heave: road, pitch: 0.9 * brake - 0.55 * gas,
+      roll: 0.85 * corner, yaw: 0.35 * corner + 0.1 * Math.sin(u * 0.7) };
+  }
+  const sign = (v, d, unit) => `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(d)}${unit}`;
+  function readout() {
+    if (!view.shownPose) return;
+    const P = view.physical(view.shownPose).phys;
+    ro.pitch.textContent = sign(P.pitch || 0, 1, "°");
+    ro.roll.textContent = sign(P.roll || 0, 1, "°");
+    ro.heave.textContent = sign(P.heave || 0, 1, " mm");
+  }
+  function paintStill() {
+    const p = { surge: 0, sway: -0.5, heave: 0.1, pitch: 0.55, roll: 0.6, yaw: 0.2 };
+    view.setFrame({ key: "still", t: 0, pose: p, mode: "preview" });
+    view.dirty = true; view.draw(); readout();
+  }
+
+  let visible = true, t0 = performance.now(), lastRo = 0;
+  function frame(now) {
+    if (visible && !still.matches) {
+      const t = (now - t0) / 1000;
+      view.setFrame({ key: "lap", t, pose: pose(t), mode: "preview" });
+      view.draw();
+      if (now - lastRo > 90) { lastRo = now; readout(); }
+    }
+    requestAnimationFrame(frame);
+  }
+  new IntersectionObserver(es => { visible = es[0].isIntersecting; }).observe(canvas);
+  still.addEventListener("change", () => { if (still.matches) paintStill(); });
+  addEventListener("resize", () => { view.dirty = true; if (still.matches) paintStill(); });
+
+  /* drag to turn the rig; vertical swipes still scroll the page on touch screens */
+  let drag = null;
+  canvas.addEventListener("pointerdown", e => { drag = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener("pointermove", e => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    drag.x = e.clientX; drag.y = e.clientY;
+    view.cam.az -= dx * 0.4;
+    if (e.pointerType === "mouse") view.cam.el = Math.max(-5, Math.min(89.5, view.cam.el + dy * 0.3));
+    view.dirty = true;
+    if (still.matches) paintStill();
+  });
+  const end = () => { drag = null; };
+  canvas.addEventListener("pointerup", end); canvas.addEventListener("pointercancel", end);
+  canvas.addEventListener("keydown", e => {
+    const k = { ArrowLeft: 10, ArrowRight: -10 }[e.key];
+    if (k == null) return;
+    e.preventDefault(); view.cam.az += k; view.dirty = true; if (still.matches) paintStill();
+  });
+
+  show(D.rigs[0].id);
+  requestAnimationFrame(frame);
+})();
+</script>
 </body>
 </html>

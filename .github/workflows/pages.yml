@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["site/**"]
+    paths: ["site/**", "tools/site_rigs.py", "vektor/ui/rigview.js", "vektor/ui/rigmath.js", "vektor/core/rigs_config.py", "vektor/ui/assets/hex_cad.json"]
 
 permissions:
   contents: read
@@ -20,6 +20,8 @@ jobs:
     environment: { name: github-pages, url: "${{ steps.d.outputs.page_url }}" }
     steps:
       - uses: actions/checkout@v4
+      - name: Build the live rig demo from the app's own code
+        run: python3 -B tools/site_rigs.py site
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with: { path: site }
