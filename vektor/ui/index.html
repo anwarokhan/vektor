@@ -257,7 +257,8 @@
       <div class="panel-h page-h"><h2>Garage</h2>
         <div class="inline"><input type="file" id="cadFile" class="hidden" accept=".step,.stp,.json,.f3d,.f3z,.sldasm,.sldprt,.iam,.ipt,.stl,.obj,.3mf,.igs,.iges">
           <button class="btn small" id="cadImport">Import a rig model…</button></div></div>
-      <p class="note garage-note">Every rig you've set up or imported. Pick one to watch it follow the game, a test or a replay on its own geometry. Watching never sends anything; switching rigs is only offered while disarmed. Import reads STEP files (Fusion, SolidWorks, Onshape, Inventor, FreeCAD) and Vektor's Fusion export.</p>
+      <p class="note garage-note">Every rig you've set up or imported. Pick one to watch it follow the game, a test or a replay on its own geometry. Watching never sends anything; switching rigs is only offered while disarmed. </p>
+      <p class="note garage-note"><b>Importing a model:</b> Vektor reads one STEP file (<code>.step</code> or <code>.stp</code>) of the whole assembly, or the file Vektor's Fusion exporter makes. It can't open a CAD program's own files, like SolidWorks <code>.SLDASM</code>/<code>.SLDPRT</code>, Fusion <code>.f3d</code> or Inventor <code>.iam</code>/<code>.ipt</code>. If you downloaded a folder full of those, open the main assembly in its CAD program and export it as STEP first: in SolidWorks, File → Save As → STEP AP214; in Fusion or Onshape, upload every file in the folder, open the assembly, then export STEP. The model can be the whole rig, the motion platform only, or just the upper rig.</p>
       <div class="garage">
         <div class="garage-cards" id="garageCards"></div>
         <div class="panel garage-detail hidden" id="garageDetail">

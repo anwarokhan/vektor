@@ -9,7 +9,7 @@ Vektor is a free Windows app for DIY motion simulator rigs. It reads telemetry f
 ## What it does
 
 - A true-scale model of your rig follows the game live, with a scaled view that makes small moves easy to see.
-- Import a STEP file of your rig from Fusion, SolidWorks, Onshape, Inventor or FreeCAD, and Vektor works out the geometry.
+- Import a STEP file (.step or .stp) of your rig from Fusion, SolidWorks, Onshape, Inventor or FreeCAD, and Vektor works out the geometry. CAD programs' own files (.SLDASM, .SLDPRT, .f3d, .iam) need exporting to STEP first.
 - About twenty motion styles, each fitted to the stroke your rig actually has.
 - A setup wizard that walks you through the rig, the controller and which way each axis moves.
 - An in-game HUD and a transparent stream view for OBS.
