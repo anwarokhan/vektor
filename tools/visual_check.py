@@ -75,6 +75,18 @@ def main():
                 time.sleep(0.03)
             time.sleep(0.06)
             shoot(f"{kind}-peak")
+            check(pg.evaluate("() => window.RigView.gpu().webgl"), f"{kind}: the rig is drawn with a depth buffer (WebGL)")
+            if kind == "sfx4":
+                # each actuator is bolted to the frame: the rod exit and the mount plate keep the same distance in every
+                # pose, and the rod always reaches the floor
+                gaps, tips = [], []
+                for _ in range(6):
+                    j = pg.evaluate("() => rigViews.rigCanvas.joints.map(q => [Math.hypot(q.exit[0] - q.plate[0], q.exit[1] - q.plate[1], q.exit[2] - q.plate[2]), q.tip[2]])")
+                    gaps.append([round(g, 2) for g, _ in j]); tips += [t for _, t in j]
+                    time.sleep(0.12)
+                spread = max(max(c) - min(c) for c in zip(*gaps))
+                check(spread < 0.5 and all(abs(t - 12) < 0.5 for t in tips), f"{kind}: actuators stay fixed to the frame as it moves",
+                      f"gap spread {spread:.2f} mm, rod tips {min(tips):.1f}..{max(tips):.1f} mm")
             # display controls: no POSTs, no change to output or settings
             before_posts, before = len(posts), app.get("api/state")["settings"]
             tools = pg.locator("#rigCanvas").locator("xpath=..").locator(".vz-tool")
@@ -101,11 +113,17 @@ def main():
             check(len(posts) == before_posts and before == after, f"{kind}: view controls post nothing and change no setting",
                   f"{len(posts) - before_posts} posts")
             # paint rate and cost while previewing
-            pg.evaluate("() => { const P = window.RigView.prototype, d = P.draw; window.__orig = d; window.__n = 0; window.__ms = 0; P.draw = function () { const t = performance.now(); const r = d.apply(this, arguments); if (r) { window.__n++; window.__ms += performance.now() - t; } return r; }; }")
+            pg.evaluate("() => { const P = window.RigView.prototype, d = P.draw; window.__orig = d; window.__n = 0; window.__ms = 0; window.__copy = 0; P.draw = function () { const t = performance.now(); const r = d.apply(this, arguments); if (r) { window.__n++; window.__ms += performance.now() - t; window.__copy += this.copyMs || 0; } return r; }; }")
             time.sleep(3.0)
-            n, ms = pg.evaluate("() => [window.__n, window.__ms]")
-            timing[kind] = {"paints_per_s": round(n / 3.0, 1), "ms_per_paint": round(ms / max(1, n), 2)}
-            check(n > 30 and ms / max(1, n) < 8, f"{kind}: {n / 3:.0f} paints/s at {ms / max(1, n):.2f} ms each")
+            n, ms, copy, gpu = pg.evaluate("() => [window.__n, window.__ms, window.__copy, window.RigView.gpu()]")
+            per, own = ms / max(1, n), (ms - copy) / max(1, n)
+            timing[kind] = {"paints_per_s": round(n / 3.0, 1), "ms_per_paint": round(per, 2), "ms_own": round(own, 2), "gpu": gpu}
+            if gpu.get("soft"):
+                # no graphics card here (a headless browser or a CI runner): the browser draws WebGL in software, and
+                # that time shows up when the picture is copied. Vektor's own work per paint must still be small.
+                check(n > 30 and own < 8 and per < 80, f"{kind}: {n / 3:.0f} paints/s, {own:.2f} ms of Vektor's own work each ({per:.0f} ms with software WebGL)")
+            else:
+                check(n > 30 and per < 8, f"{kind}: {n / 3:.0f} paints/s at {per:.2f} ms each")
             pg.evaluate("() => { window.RigView.prototype.draw = window.__orig; }")
             app.act("test_signal", {"on": False}); time.sleep(1.5)
 

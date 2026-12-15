@@ -32,6 +32,158 @@
   const shade = (c, k) => [Math.min(255, c[0] * k), Math.min(255, c[1] * k), Math.min(255, c[2] * k)];
   const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
+  /* ---------------------------------------------------------------- drawing with a depth buffer
+     A view records its rig as polygons and lines in world space. One WebGL canvas, shared by every view on
+     the page, draws them with a depth buffer, so each part hides exactly what is behind it from every
+     angle, and the picture is copied into the view's own canvas between the floor and the labels.
+     Without WebGL the same polygons are painted back to front instead (the old way, close enough). */
+  const LIGHT = (() => { const l = [-0.35, -0.55, 0.9], n = Math.hypot(...l); return l.map(x => x / n); })();
+  const GPU = (() => {
+    let cv = null, gl = null, prog = null, vbo = null, A = null, U = null, dead = false, data = new Float32Array(1 << 16);
+    const STRIDE = 11;                                   // position 3, normal 3, colour 4 (0..1), gloss 1 (-1 = unlit)
+    const VS = `attribute vec3 p; attribute vec3 n; attribute vec4 c; attribute float s;
+      uniform vec3 eye, R, Up, F; uniform vec3 V; uniform vec2 S; uniform vec2 NF;
+      varying vec3 vn; varying vec4 vc; varying vec3 vw; varying float vs;
+      void main() {
+        vec3 q = p - eye; float z = max(dot(q, F), 1.0);
+        float sx = V.y + dot(q, R) / z * V.x, sy = V.z - dot(q, Up) / z * V.x;
+        gl_Position = vec4((sx / S.x * 2.0 - 1.0) * z, (1.0 - sy / S.y * 2.0) * z, (z * (NF.y + NF.x) - 2.0 * NF.y * NF.x) / (NF.y - NF.x), z);
+        vn = n; vc = c; vw = p; vs = s;
+      }`;
+    const FS = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+      precision highp float;
+      #else
+      precision mediump float;
+      #endif
+      uniform vec3 eye, L; varying vec3 vn; varying vec4 vc; varying vec3 vw; varying float vs;
+      void main() {
+        vec3 col = vc.rgb;
+        if (vs > -0.5) {
+          vec3 nn = normalize(vn), v = normalize(eye - vw);
+          if (dot(nn, v) < 0.0) nn = -nn;
+          col = min(col * (0.5 + 0.55 * abs(dot(nn, L))), vec3(1.0));
+          if (vs > 0.0) col += vec3(pow(max(dot(nn, normalize(L + v)), 0.0), 36.0) * vs);
+        }
+        gl_FragColor = vec4(min(col, vec3(1.0)) * vc.a, vc.a);
+      }`;
+    function init() {
+      if (gl || dead) return !!gl;
+      try {
+        const make = aa => { cv = document.createElement("canvas"); return cv.getContext("webgl", { antialias: aa, alpha: true, premultipliedAlpha: true, depth: true, stencil: false, preserveDrawingBuffer: false }); };
+        gl = make(true);
+        if (!gl) { dead = true; return false; }
+        // On a computer without graphics acceleration the browser draws WebGL in software: then skip the
+        // smoothing and draw at one pixel per CSS pixel, which keeps it quick.
+        const info = gl.getExtension("WEBGL_debug_renderer_info"), who = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || "");
+        api.soft = /swiftshader|llvmpipe|software|basic render/i.test(who);
+        if (api.soft) gl = make(false) || gl;
+        const sh = (t, src) => { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+        prog = gl.createProgram();
+        gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog);
+        if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+        A = Object.fromEntries(["p", "n", "c", "s"].map(k => [k, gl.getAttribLocation(prog, k)]));
+        U = Object.fromEntries(["eye", "R", "Up", "F", "V", "S", "NF", "L"].map(k => [k, gl.getUniformLocation(prog, k)]));
+        vbo = gl.createBuffer();
+        cv.addEventListener("webglcontextlost", e => { e.preventDefault(); gl = null; });
+        cv.addEventListener("webglcontextrestored", () => { gl = null; dead = false; });
+        return true;
+      } catch (e) {
+        console.warn("Vektor rig view: no WebGL, painting instead", e);
+        gl = null; dead = true; return false;
+      }
+    }
+    let n = 0;                                            // floats written
+    function room(k) { if (n + k > data.length) { const d = new Float32Array(Math.max(data.length * 2, n + k + 1024)); d.set(data.subarray(0, n)); data = d; } }
+    function vert(p, nv, c, a, s) {
+      data[n++] = p[0]; data[n++] = p[1]; data[n++] = p[2]; data[n++] = nv[0]; data[n++] = nv[1]; data[n++] = nv[2];
+      data[n++] = c[0] / 255; data[n++] = c[1] / 255; data[n++] = c[2] / 255; data[n++] = a; data[n++] = s;
+    }
+    function polys(list) {                                // fans of triangles
+      for (const q of list) {
+        const v = q.v, k = v.length; room((k - 2) * 3 * STRIDE);
+        const N = q.n, flat = N.length === 1;
+        for (let i = 1; i + 1 < k; i++) for (const j of [0, i, i + 1]) vert(v[j], flat ? N[0] : N[j], q.c, q.a, q.s);
+      }
+    }
+    function lines(list, view) {                          // each line becomes a thin strip that faces the camera
+      const b = view.basis, f = view.focal, NO = [0, 0, 1];
+      for (const L of list) {
+        for (const [a, c] of view.dashes(L)) {
+          const za = Math.max(1, M.dot(M.sub(a, b.eye), b.fwd)), zc = Math.max(1, M.dot(M.sub(c, b.eye), b.fwd)), d = M.sub(c, a);
+          const sa = M.cross(d, M.sub(a, b.eye)), sc = M.cross(d, M.sub(c, b.eye)), la = M.len(sa), lc = M.len(sc);
+          if (la < 1e-9 || lc < 1e-9) continue;
+          const ha = L.w / 2 * za / f / la, hc = L.w / 2 * zc / f / lc;
+          const a0 = M.add(a, M.scl(sa, ha)), a1 = M.sub(a, M.scl(sa, ha)), c0 = M.add(c, M.scl(sc, hc)), c1 = M.sub(c, M.scl(sc, hc));
+          room(6 * STRIDE);
+          for (const p of [a0, a1, c1, a0, c1, c0]) vert(p, NO, L.c, L.al, -1);
+        }
+      }
+    }
+    const api = {
+      soft: false, copyMs: 0, ok: () => !!gl,
+      draw(view, W, H, g) {
+        if (!init()) return false;
+        if (gl.isContextLost()) return false;
+        if (cv.width < W || cv.height < H) { cv.width = Math.max(cv.width, W); cv.height = Math.max(cv.height, H); }
+        const CH = cv.height, b = view.basis, eye = b.eye;
+        // what goes in which pass: solid faces, lines, see-through faces (far to near), then hints drawn on top
+        const solid = [], clear = [], lin = [], ovP = [], ovL = [];
+        for (const q of view.polys) (q.ov ? ovP : q.a < 0.999 ? clear : solid).push(q);
+        for (const L of view.lines) (L.ov ? ovL : lin).push(L);
+        const depth = q => { let s = 0; for (const p of q.v) s += M.dot(M.sub(p, eye), b.fwd); return s / q.v.length; };
+        clear.sort((p, q) => depth(q) - depth(p));
+        n = 0;
+        polys(solid); const nSolid = n / STRIDE;
+        lines(lin, view); const nLin = n / STRIDE;
+        polys(clear); const nClear = n / STRIDE;
+        polys(ovP); lines(ovL, view); const nAll = n / STRIDE;
+        // depth range from the scene itself keeps the depth buffer precise
+        let zn = 1e9, zf = 1;
+        for (let i = 0; i < n; i += STRIDE) {
+          const z = (data[i] - eye[0]) * b.fwd[0] + (data[i + 1] - eye[1]) * b.fwd[1] + (data[i + 2] - eye[2]) * b.fwd[2];
+          if (z < zn) zn = z; if (z > zf) zf = z;
+        }
+        zn = Math.max(1, zn * 0.9 - 5); zf = Math.max(zn + 10, zf * 1.05 + 5);
+        gl.viewport(0, CH - H, W, H);
+        gl.enable(gl.SCISSOR_TEST); gl.scissor(0, CH - H, W, H);
+        gl.clearColor(0, 0, 0, 0); gl.clearDepth(1); gl.depthMask(true);
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        if (nAll) {
+          gl.useProgram(prog);
+          gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+          gl.bufferData(gl.ARRAY_BUFFER, data.subarray(0, n), gl.STREAM_DRAW);
+          const F = 4 * STRIDE;
+          gl.enableVertexAttribArray(A.p); gl.vertexAttribPointer(A.p, 3, gl.FLOAT, false, F, 0);
+          gl.enableVertexAttribArray(A.n); gl.vertexAttribPointer(A.n, 3, gl.FLOAT, false, F, 12);
+          gl.enableVertexAttribArray(A.c); gl.vertexAttribPointer(A.c, 4, gl.FLOAT, false, F, 24);
+          gl.enableVertexAttribArray(A.s); gl.vertexAttribPointer(A.s, 1, gl.FLOAT, false, F, 40);
+          gl.uniform3fv(U.eye, eye); gl.uniform3fv(U.R, b.right); gl.uniform3fv(U.Up, b.up); gl.uniform3fv(U.F, b.fwd);
+          gl.uniform3f(U.V, view.focal, view.cx, view.cy); gl.uniform2f(U.S, view.w, view.h); gl.uniform2f(U.NF, zn, zf);
+          gl.uniform3fv(U.L, LIGHT);
+          gl.disable(gl.CULL_FACE);
+          gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+          gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+          // solid faces sit a hair behind their own edges, so the outlines are never lost in the faces
+          gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 2);
+          if (nSolid) gl.drawArrays(gl.TRIANGLES, 0, nSolid);
+          gl.disable(gl.POLYGON_OFFSET_FILL);
+          gl.depthMask(false);
+          if (nLin > nSolid) gl.drawArrays(gl.TRIANGLES, nSolid, nLin - nSolid);
+          if (nClear > nLin) gl.drawArrays(gl.TRIANGLES, nLin, nClear - nLin);
+          gl.disable(gl.DEPTH_TEST);
+          if (nAll > nClear) gl.drawArrays(gl.TRIANGLES, nClear, nAll - nClear);
+          gl.depthMask(true);
+        }
+        gl.disable(gl.SCISSOR_TEST);
+        const t = performance.now();
+        g.drawImage(cv, 0, 0, W, H, 0, 0, view.w, view.h);
+        api.copyMs = performance.now() - t;           // with software WebGL this is where the drawing really happens
+        return true;
+      },
+    };
+    return api;
+  })();
+
   function palette(node) {
     const cs = getComputedStyle(node);
     const v = (name, fb) => hexRgb(cs.getPropertyValue(name), fb);
@@ -72,6 +224,22 @@
       return q[0].pose;
     }
   }
+
+  const SPHERES = {};
+  function unitSphere(la, lo) {
+    const k = la + "x" + lo;
+    if (!SPHERES[k]) {
+      const G = [];
+      for (let i = 0; i <= la; i++) {
+        const th = i / la * Math.PI, row = [];
+        for (let j = 0; j <= lo; j++) { const ph = j / lo * 2 * Math.PI; row.push([Math.sin(th) * Math.cos(ph), Math.sin(th) * Math.sin(ph), Math.cos(th)]); }
+        G.push(row);
+      }
+      SPHERES[k] = G;
+    }
+    return SPHERES[k];
+  }
+  const IDENTITY = { at: p => p, dir: v => v };
 
   /* ---------------------------------------------------------------- the view */
   class RigView {
@@ -352,7 +520,7 @@
       this.ui.warn.textContent = f.warn || "";
       this.ui.warn.classList.toggle("hidden", !f.warn);
     }
-    themeChanged() { this.pal = palette(this.c); this.dirty = true; }
+    themeChanged() { this.pal = palette(this.c); this._cp = null; this.dirty = true; }
 
     physical(pose) {
       if (this.kind === "sfx4") {
@@ -385,12 +553,13 @@
       const P = this.physical(pose);
       const shown = Object.assign({}, P.phys);
       for (const a of M.AXES) shown[a] = (P.phys[a] || 0) * this.mag;         // magnification is display only
-      this.items = []; this.texts = [];
+      this.polys = []; this.lines = []; this.texts = [];
       this.drawFloor(g);
       if (this.kind === "sfx4") this.sceneSfx4(P, shown); else this.sceneHex(P, shown);
       if (this.frame.highlight) this.axisHint(this.frame.highlight, shown);
-      this.items.sort((a, b) => b.z - a.z);
-      for (const it of this.items) it.f(g);
+      this._usedGL = GPU.draw(this, GPU.soft ? Math.round(r.width) : W, GPU.soft ? Math.round(r.height) : H, g);
+      this.copyMs = this._usedGL ? GPU.copyMs : 0;
+      if (!this._usedGL) this.paint(g);
       this.drawTexts(g);
       this.drawTriad(g);
       if (this.gBand()) this.drawG(g, gf);
@@ -465,53 +634,63 @@
     }
     px(mm, z) { return Math.max(0.6, mm * this.focal / z); }
 
-    /* ---- primitives (depth sorted) */
-    push(z, f) { this.items.push({ z, f }); }
-    tube(a, b, rad, col, opts = {}) {
-      const A = this.proj(a), B = this.proj(b), z = (A[2] + B[2]) / 2, w = this.px(rad * 2, z);
-      this.push(z - (opts.bias || 0), g => {
-        g.lineCap = opts.square ? "butt" : "round";
-        g.strokeStyle = rgb(shade(col, 0.62), opts.alpha || 1); g.lineWidth = w;
-        g.beginPath(); g.moveTo(A[0], A[1]); g.lineTo(B[0], B[1]); g.stroke();
-        g.strokeStyle = rgb(col, opts.alpha || 1); g.lineWidth = w * 0.62;
-        g.beginPath(); g.moveTo(A[0], A[1]); g.lineTo(B[0], B[1]); g.stroke();
-        if (w > 3) {
-          const dx = B[0] - A[0], dy = B[1] - A[1], l = Math.hypot(dx, dy) || 1, ox = -dy / l * w * 0.18, oy = dx / l * w * 0.18;
-          g.strokeStyle = rgb(mix(col, [255, 255, 255], 0.55), 0.55 * (opts.alpha || 1)); g.lineWidth = Math.max(0.6, w * 0.14);
-          g.beginPath(); g.moveTo(A[0] - ox, A[1] - oy); g.lineTo(B[0] - ox, B[1] - oy); g.stroke();
-        }
-      });
+    /* ---- primitives: polygons and lines in world space (see GPU above) */
+    poly(v, col, o = {}) {
+      this.polys.push({ v, n: o.n || [M.norm(M.cross(M.sub(v[1], v[0]), M.sub(v[2], v[0])))], c: col,
+        a: o.alpha == null ? 1 : o.alpha, s: o.gloss || 0, ov: !!o.over });
     }
-    ball(p, rad, col) {
-      const A = this.proj(p), R = this.px(rad, A[2]);
-      this.push(A[2] - rad, g => {
-        const gr = g.createRadialGradient(A[0] - R * 0.35, A[1] - R * 0.35, R * 0.1, A[0], A[1], R);
-        gr.addColorStop(0, rgb(mix(col, [255, 255, 255], 0.6))); gr.addColorStop(1, rgb(shade(col, 0.45)));
-        g.fillStyle = gr; g.beginPath(); g.arc(A[0], A[1], R, 0, 7); g.fill();
-      });
+    line(a, b, col, w = 1, dash = null, over = false) {          // col: [r, g, b, alpha]
+      this.lines.push({ a, b, c: col, al: col[3] == null ? 1 : col[3], w, dash, ov: over });
+    }
+    dashes(L) {                                                   // a dashed line as its visible pieces
+      if (!L.dash) return [[L.a, L.b]];
+      const A = this.proj(L.a), B = this.proj(L.b), len = Math.hypot(B[0] - A[0], B[1] - A[1]), per = L.dash[0] + L.dash[1], out = [];
+      if (len < 1) return out;
+      for (let s = 0; s < len; s += per) out.push([M.lerp(L.a, L.b, s / len), M.lerp(L.a, L.b, Math.min(1, (s + L.dash[0]) / len))]);
+      return out;
+    }
+    /* a smooth surface from a grid of points P[i][j] with normals N[i][j], already in world space */
+    grid(P, N, col, o = {}) {
+      for (let i = 0; i + 1 < P.length; i++) for (let j = 0; j + 1 < P[i].length; j++)
+        this.polys.push({ v: [P[i][j], P[i + 1][j], P[i + 1][j + 1], P[i][j + 1]], n: [N[i][j], N[i + 1][j], N[i + 1][j + 1], N[i][j + 1]],
+          c: col, a: o.alpha == null ? 1 : o.alpha, s: o.gloss || 0, ov: !!o.over });
+    }
+    tube(a, b, rad, col, opts = {}) {
+      const d = M.sub(b, a), L = M.len(d);
+      if (L < 1e-6) return;
+      const ax = M.scl(d, 1 / L), u = M.norm(M.cross(ax, Math.abs(ax[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0])), v = M.cross(ax, u);
+      const K = opts.seg || (rad > 12 ? 16 : 12), P = [[], []], N = [[], []];
+      for (let k = 0; k <= K; k++) {
+        const t = k / K * 2 * Math.PI, r = M.add(M.scl(u, Math.cos(t)), M.scl(v, Math.sin(t)));
+        P[0].push(M.add(a, M.scl(r, rad))); P[1].push(M.add(b, M.scl(r, rad))); N[0].push(r); N[1].push(r);
+      }
+      const o = { alpha: opts.alpha, gloss: opts.gloss == null ? 0.35 : opts.gloss, over: opts.over };
+      this.grid(P, N, col, o);
+      if (opts.round) { this.ball(a, rad, col, o); this.ball(b, rad, col, o); }        // rounded ends (arrows)
+      else { this.poly(P[0].slice(0, K).reverse(), col, { ...o, n: [M.scl(ax, -1)] }); this.poly(P[1].slice(0, K), col, { ...o, n: [ax] }); }
+    }
+    ball(p, rad, col, opts = {}) {
+      const U = unitSphere(rad > 14 ? 7 : 5, rad > 14 ? 12 : 9);
+      const P = U.map(row => row.map(n => [p[0] + n[0] * rad, p[1] + n[1] * rad, p[2] + n[2] * rad]));
+      this.grid(P, U, col, { alpha: opts.alpha, gloss: opts.gloss == null ? 0.45 : opts.gloss, over: opts.over });
     }
     face(pts, col, opts = {}) {
-      const Q = pts.map(p => this.proj(p));
       const n = M.norm(M.cross(M.sub(pts[1], pts[0]), M.sub(pts[2], pts[0])));
-      const view = M.norm(M.sub(this.basis.eye, pts[0]));
-      if (opts.cull && M.dot(n, view) < 0) return;
-      const light = M.norm([-0.35, -0.55, 0.9]);
-      const k = 0.5 + 0.55 * Math.abs(M.dot(n, light));
-      const z = Q.reduce((s, q) => s + q[2], 0) / Q.length;
-      this.push(z - (opts.bias || 0), g => {
-        g.beginPath(); Q.forEach((q, i) => (i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]))); g.closePath();
-        if (col) { g.fillStyle = rgb(shade(col, k), opts.alpha == null ? 1 : opts.alpha); g.fill(); }
-        if (opts.edge) { g.strokeStyle = opts.edge; g.lineWidth = opts.lw || 1; g.stroke(); }
-      });
+      if (opts.cull && !this._recording && M.dot(n, M.sub(this.basis.eye, pts[0])) < 0) return;
+      if (col) this.poly(pts, col, { n: [n], alpha: opts.alpha, over: opts.over });
+      if (opts.edge) {
+        const e = opts.edge, c = [e[0], e[1], e[2], (e[3] == null ? 1 : e[3]) * (opts.alpha == null ? 1 : Math.min(1, opts.alpha * 1.4))];
+        for (let i = 0; i < pts.length; i++) this.line(pts[i], pts[(i + 1) % pts.length], c, opts.lw || 0.8, null, opts.over);
+      }
     }
     box(c, ax, half, col, opts = {}) {      // ax: three unit vectors; half: half sizes along them
       const corner = (i, j, k) => M.add(c, M.add(M.scl(ax[0], half[0] * i), M.add(M.scl(ax[1], half[1] * j), M.scl(ax[2], half[2] * k))));
       const F = [[[-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1]], [[-1, -1, 1], [-1, 1, 1], [1, 1, 1], [1, -1, 1]],
         [[-1, -1, -1], [-1, -1, 1], [1, -1, 1], [1, -1, -1]], [[-1, 1, -1], [1, 1, -1], [1, 1, 1], [-1, 1, 1]],
         [[-1, -1, -1], [-1, 1, -1], [-1, 1, 1], [-1, -1, 1]], [[1, -1, -1], [1, -1, 1], [1, 1, 1], [1, 1, -1]]];
-      const edge = rgb(mix(col, [255, 255, 255], 0.3), opts.edgeA == null ? 0.4 : opts.edgeA);
+      const edge = [...mix(col, [255, 255, 255], 0.3), opts.edgeA == null ? 0.4 : opts.edgeA];
       const flip = M.dot(M.cross(ax[0], ax[1]), ax[2]) > 0;        // the face lists are wound for left-handed axes
-      for (const f of F) this.face((flip ? f.slice().reverse() : f).map(v => corner(...v)), col, { cull: true, edge, lw: 0.7, bias: opts.bias, alpha: opts.alpha });
+      for (const f of F) this.face((flip ? f.slice().reverse() : f).map(v => corner(...v)), col, { cull: true, edge, lw: 0.8, alpha: opts.alpha, over: opts.over });
     }
     /* a solid swept across x (xa..xb) from a side outline given as [y, z] points (moving frame) */
     prismX(X, prof, xa, xb, col, opts = {}) {
@@ -519,7 +698,7 @@
       for (let i = 0; i < prof.length; i++) { const a = prof[i], b = prof[(i + 1) % prof.length]; area += a[0] * b[1] - b[0] * a[1]; }
       const P = area < 0 ? prof.slice().reverse() : prof;           // counter-clockwise in (y, z): +x is outward
       const A = P.map(([y, z]) => X.at([xa, y, z])), B = P.map(([y, z]) => X.at([xb, y, z]));
-      const o = { cull: true, edge: rgb(mix(col, [255, 255, 255], 0.3), opts.edgeA == null ? 0.3 : opts.edgeA), lw: 0.7, bias: opts.bias, alpha: opts.alpha };
+      const o = { cull: true, edge: [...mix(col, [255, 255, 255], 0.3), opts.edgeA == null ? 0.3 : opts.edgeA], lw: 0.8, alpha: opts.alpha };
       this.face(B, col, o);
       this.face(A.slice().reverse(), col, o);
       for (let i = 0; i < P.length; i++) { const j = (i + 1) % P.length; this.face([A[i], A[j], B[j], B[i]], col, o); }
@@ -533,38 +712,47 @@
       const side = M.norm(M.cross(ax, up));
       this.box(M.scl(M.add(A, B), 0.5), [ax, side, M.cross(side, ax)], [M.len(M.sub(B, A)) / 2, w / 2, h / 2], col, opts);
     }
-    /* a smooth ring (wheel rim): one path, shaded, with an optional accent arc at the top */
-    torus(c, n, R, r, col, accent) {
+    /* a smooth ring (a wheel rim, a hub, a marker), with an optional accent arc at the top */
+    torus(c, n, R, r, col, accent, opts = {}) {
       n = M.norm(n);
       const ref = Math.abs(n[2]) < 0.9 ? [0, 0, 1] : [0, 1, 0];
       const v = M.norm(M.sub(ref, M.scl(n, M.dot(ref, n)))), u = M.cross(v, n);       // v: up in the ring's plane
-      const N = 56, P = [];
-      for (let i = 0; i <= N; i++) { const a = i / N * 2 * Math.PI; P.push(this.proj(M.add(c, M.add(M.scl(u, R * Math.cos(a)), M.scl(v, R * Math.sin(a)))))); }
-      const zc = P.reduce((s, q) => s + q[2], 0) / P.length, w = this.px(2 * r, zc);
-      const path = (g, from = 0, to = N) => { g.beginPath(); for (let i = from; i <= to; i++) (i === from ? g.moveTo : g.lineTo).call(g, P[i][0], P[i][1]); };
-      this.push(zc, g => {
-        g.lineJoin = "round"; g.lineCap = "round";
-        g.strokeStyle = rgb(shade(col, 0.5)); g.lineWidth = w; path(g); g.stroke();
-        g.strokeStyle = rgb(col); g.lineWidth = w * 0.62; path(g); g.stroke();
-        g.strokeStyle = rgb(mix(col, [255, 255, 255], 0.5), 0.45); g.lineWidth = Math.max(0.6, w * 0.16); path(g, Math.round(N * 0.05), Math.round(N * 0.45)); g.stroke();
-        if (accent) { g.strokeStyle = rgb(accent); g.lineWidth = w * 0.7; path(g, Math.round(N * 0.23), Math.round(N * 0.27)); g.stroke(); }
-      });
+      const NB = R > 60 ? 48 : 24, NS = r > 10 ? 8 : 6, P = [], N = [], cols = [];
+      for (let i = 0; i <= NB; i++) {
+        const a = i / NB * 2 * Math.PI, rad = M.add(M.scl(u, Math.cos(a)), M.scl(v, Math.sin(a))), row = [], nrow = [];
+        for (let j = 0; j <= NS; j++) {
+          const b = j / NS * 2 * Math.PI, nn = M.add(M.scl(rad, Math.cos(b)), M.scl(n, Math.sin(b)));
+          row.push(M.add(c, M.add(M.scl(rad, R), M.scl(nn, r)))); nrow.push(nn);
+        }
+        P.push(row); N.push(nrow); cols.push(accent && i / NB >= 0.23 && i / NB < 0.27 ? accent : col);
+      }
+      for (let i = 0; i < NB; i++) this.grid([P[i], P[i + 1]], [N[i], N[i + 1]], cols[i], { gloss: 0.3, alpha: opts.alpha, over: opts.over });
     }
-    line(a, b, col, w = 1, dash) {
-      const A = this.proj(a), B = this.proj(b);
-      this.push((A[2] + B[2]) / 2, g => {
-        g.setLineDash(dash || []); g.strokeStyle = col; g.lineWidth = w; g.lineCap = "round";
-        g.beginPath(); g.moveTo(A[0], A[1]); g.lineTo(B[0], B[1]); g.stroke(); g.setLineDash([]);
-      });
+    ring(c, n, rad, thick, col) { this.torus(c, n, rad, thick, col); }
+    text(p, s, col, opts = {}) { this.texts.push({ p, s, col, ...opts }); }
+
+    /* painting without WebGL: every polygon and line back to front */
+    paint(g) {
+      const b = this.basis, items = [];
+      const zOf = pts => pts.reduce((s, p) => s + M.dot(M.sub(p, b.eye), b.fwd), 0) / pts.length;
+      for (const q of this.polys) {
+        const n = q.n.length === 1 ? q.n[0] : M.norm(q.n.reduce((s, x) => M.add(s, x), [0, 0, 0]));
+        const k = 0.5 + 0.55 * Math.abs(M.dot(n, LIGHT)), Q = q.v.map(p => this.proj(p));
+        items.push({ z: zOf(q.v) - (q.ov ? 1e9 : 0), f: g => {
+          g.beginPath(); Q.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath();
+          g.fillStyle = rgb(shade(q.c, k), q.a); g.fill();
+          if (q.v.length > 3 || q.n.length > 1) { g.strokeStyle = rgb(shade(q.c, k), q.a); g.lineWidth = 0.6; g.stroke(); }   // closes hairline seams
+        } });
+      }
+      for (const L of this.lines) for (const [a, c] of this.dashes(L)) {
+        const A = this.proj(a), B = this.proj(c);
+        items.push({ z: (A[2] + B[2]) / 2 - 2 - (L.ov ? 1e9 : 0), f: g => {
+          g.strokeStyle = rgb(L.c, L.al); g.lineWidth = L.w; g.lineCap = "round"; g.beginPath(); g.moveTo(A[0], A[1]); g.lineTo(B[0], B[1]); g.stroke();
+        } });
+      }
+      items.sort((p, q) => q.z - p.z);
+      for (const it of items) it.f(g);
     }
-    ring(c, n, rad, thick, col) {
-      n = M.norm(n);
-      const u = M.norm(M.len(M.cross(n, [0, 0, 1])) > 1e-6 ? M.cross(n, [0, 0, 1]) : [1, 0, 0]), v = M.cross(n, u);
-      const N = 28, pts = [];
-      for (let i = 0; i <= N; i++) { const a = i / N * 2 * Math.PI; pts.push(M.add(c, M.add(M.scl(u, rad * Math.cos(a)), M.scl(v, rad * Math.sin(a))))); }
-      for (let i = 0; i < N; i++) this.tube(pts[i], pts[i + 1], thick, col);
-    }
-    text(p, s, col, opts = {}) { const A = this.proj(p); this.texts.push({ A, s, col, ...opts }); }
 
     drawFloor(g) {
       const pal = this.pal, R = this.radius * 1.15, step = R > 900 ? 250 : R > 300 ? 100 : 25;
@@ -588,6 +776,42 @@
     /* The cockpit on the moving frame, at true scale for the frame size: 80x40 aluminium profile (two side rails,
        cross members at the ends, at every mount row and under the seat and pedals), a bucket seat on sliders, a
        wheel deck with a direct-drive base on a wedge and a round wheel, and an inclined pedal deck. Generic, not your seat. */
+    /* Everything on the moving frame is one rigid piece: built once in frame space, then only moved. */
+    record(fn) {
+      const keep = [this.polys, this.lines, this.texts];
+      this.polys = []; this.lines = []; this.texts = []; this._recording = true;
+      try { fn(); } finally { this._recording = false; }
+      const out = { polys: this.polys, lines: this.lines, texts: this.texts };
+      [this.polys, this.lines, this.texts] = keep;
+      return out;
+    }
+    emit(X, rec) {
+      // move a recorded piece; points shared by neighbouring polygons are moved once
+      const R = X.M || [[1, 0, 0], [0, 1, 0], [0, 0, 1]], pv = X.pivot || [0, 0, 0], tr = X.t || [0, 0, 0];
+      const r0 = R[0], r1 = R[1], r2 = R[2], done = new Map(), dirs = new Map();
+      const at = p => {
+        let w = done.get(p);
+        if (!w) {
+          const x = p[0] - pv[0], y = p[1] - pv[1], z = p[2] - pv[2];
+          w = [r0[0] * x + r0[1] * y + r0[2] * z + pv[0] + tr[0], r1[0] * x + r1[1] * y + r1[2] * z + pv[1] + tr[1], r2[0] * x + r2[1] * y + r2[2] * z + pv[2] + tr[2]];
+          done.set(p, w);
+        }
+        return w;
+      };
+      const dir = n => {
+        let w = dirs.get(n);
+        if (!w) { w = [r0[0] * n[0] + r0[1] * n[1] + r0[2] * n[2], r1[0] * n[0] + r1[1] * n[1] + r1[2] * n[2], r2[0] * n[0] + r2[1] * n[1] + r2[2] * n[2]]; dirs.set(n, w); }
+        return w;
+      };
+      for (const q of rec.polys) this.polys.push({ v: q.v.map(at), n: q.n.map(dir), c: q.c, a: q.a, s: q.s, ov: q.ov });
+      for (const L of rec.lines) this.lines.push({ a: at(L.a), b: at(L.b), c: L.c, al: L.al, w: L.w, dash: L.dash, ov: L.ov });
+      for (const t of rec.texts) this.texts.push({ ...t, p: at(t.p) });
+    }
+    cockpit3d(X, box, pal) {
+      const key = JSON.stringify([box, this.cockpit, pal.seat, pal.frame, pal.metal, pal.chrome, pal.acc, pal.ok, pal.text]);
+      if (!this._cp || this._cp.key !== key) this._cp = { key, rec: this.record(() => this.cockpitParts(IDENTITY, box, pal)) };
+      this.emit(X, this._cp.rec);
+    }
     cockpitParts(X, box, pal, alpha = 1) {
       const { x0, x1, y0, y1, z } = box, L = y1 - y0, W = x1 - x0, cx = (x0 + x1) / 2;
       const P = 40, H = 80, zc = z + H / 2, top = z + H, xl = x0 + P / 2, xr = x1 - P / 2;
@@ -602,8 +826,8 @@
       for (const y of want) if (!cross.length || y - cross[cross.length - 1] > P * 1.6) cross.push(y);
       for (const y of cross) rail([xl + P / 2, y, zc], [xr - P / 2, y, zc]);
       const fa = X.at([cx, y1 + 50, z + 6]), fb = X.at([cx, y1 + 210, z + 6]);       // FRONT marker ahead of the frame
-      this.tube(fa, fb, 9, pal.ok, { bias: -1 });
-      for (const sg of [-1, 1]) this.tube(fb, X.at([cx + sg * 40, y1 + 160, z + 6]), 9, pal.ok, { bias: -1 });
+      this.tube(fa, fb, 9, pal.ok, { round: true });
+      for (const sg of [-1, 1]) this.tube(fb, X.at([cx + sg * 40, y1 + 160, z + 6]), 9, pal.ok, { round: true });
       this.text(fb, "FRONT", pal.ok, { dx: 10, small: true });
       if (!this.cockpit) return;
 
@@ -651,32 +875,118 @@
     drawCom(X) {
       if (!this.com) return;
       const pal = this.pal, c = X.at(this.com), foot = X.at([this.com[0], this.com[1], this.pivot[2]]);
-      this.line(c, foot, rgb(pal.warn, 0.75), 1.2, [4, 4]);
+      this.line(c, foot, [...pal.warn, 0.75], 1.2, [4, 4]);
       this.ring(foot, X.dir([0, 0, 1]), 26, 2, pal.warn);
       this.ring(X.at([0, 0, this.pivot[2]]), X.dir([0, 0, 1]), 14, 2, pal.acc);
       this.ball(c, 20, pal.warn);
       if (this.labels) this.text(c, "Centre of mass", pal.warn, { dx: 14, small: true });
     }
 
-    /* a bucket seat: a shell swept from its side outline, bolsters, cushions and a headrest pad (moving frame) */
-    seatX(X, cx, sy, zb, W, D, pal, alpha) {
-      const p = 8 * D2R, r = 20 * D2R, Hb = 760 * D / 470, ts = 55, o = { alpha };
-      const pU = [Math.cos(p), Math.sin(p)], pN = [-Math.sin(p), Math.cos(p)], rU = [-Math.sin(r), Math.cos(r)], rN = [Math.cos(r), Math.sin(r)];
-      const at = (a, b, t = 1) => [a[0] + b[0] * t, a[1] + b[1] * t];
-      const P0 = [sy - D / 2, zb], P1 = at(P0, pU, D), Fi = at(P1, pN, ts), Q = at(P0, rU, Hb), Ti = at(Q, rN, ts);
-      const B0 = at(P0, rN, ts), den = pU[0] * rU[1] - pU[1] * rU[0];
-      const J = at(Fi, pU, ((B0[0] - Fi[0]) * rU[1] - (B0[1] - Fi[1]) * rU[0]) / den);    // where the cushion meets the backrest
-      const back = Math.hypot(Ti[0] - J[0], Ti[1] - J[1]), q = 1 + pN[0] * rN[0] + pN[1] * rN[1];
-      const miter = d => at(J, [pN[0] + rN[0], pN[1] + rN[1]], d / q);
-      const shell = mix(pal.seat, pal.text, 0.1), cushion = mix(pal.seat, pal.text, 0.22), bw = 72, xa = cx - W / 2, xb = cx + W / 2;
-      this.prismX(X, [P0, P1, Fi, J, Ti, Q], xa, xb, shell, o);
-      const tb = 95, Bt = at(J, rU, back * 0.62), bol = [Fi, J, Bt, at(Bt, rN, tb * 0.35), miter(tb), at(Fi, pN, tb * 0.55)];
-      this.prismX(X, bol, xa, xa + bw, shell, o);
-      this.prismX(X, bol, xb - bw, xb, shell, o);
-      const tc = 38, Fc = at(Fi, pU, -25), Tc = at(J, rU, back - 150);
-      this.prismX(X, [Fc, J, Tc, at(Tc, rN, tc), miter(tc), at(Fc, pN, tc)], xa + bw + 4, xb - bw - 4, cushion, o);
-      const hr = at(at(Ti, rU, -75), rN, 20);
-      this.boxX(X, [cx, hr[0], hr[1]], [[1, 0, 0], [0, rN[0], rN[1]], [0, rU[0], rU[1]]], [W * 0.2, 20, 55], cushion, o);
+    /* A one-piece racing bucket seat: a shell lofted along the side profile (cushion, rounded hip, backrest,
+       head) whose side bolsters rise and fall where a real seat's do, a padded insert on the cushion and on the
+       back, harness slots, and a bracket down to each slider. Smooth surfaces, true scale, moving frame. */
+    seatX(X, cx, sy, zb, W, D, pal, alpha = 1) {
+      const k = D / 470, th = 14, p = 9 * D2R, r = 20 * D2R, o = { alpha, gloss: 0.12 };
+      const pU = [Math.cos(p), Math.sin(p)], rU = [-Math.sin(r), Math.cos(r)];
+      const Lpan = D - 60, Hb = 780 * k, rc = 90 * k, hip = [sy - D / 2 + 60, zb + th + 4];
+      const at2 = (a, d, t) => [a[0] + d[0] * t, a[1] + d[1] * t];
+      const Fr = at2(hip, pU, Lpan), A = at2(hip, pU, rc), B = at2(hip, rU, rc), Tp = at2(hip, rU, Hb);
+      // the centre line of the seating surface from the front edge to the top: straight, a rounded hip, straight
+      const pts = [], roll = 22 * k;                                  // the cushion's front edge rolls down over a small radius
+      for (let i = 3; i >= 1; i--) { const a = i / 3 * 65 * D2R; pts.push([Fr[0] + roll * Math.sin(a), Fr[1] - roll * (1 - Math.cos(a))]); }
+      for (let i = 0; i < 11; i++) pts.push(at2(Fr, [A[0] - Fr[0], A[1] - Fr[1]], i / 11));
+      for (let i = 0; i < 7; i++) { const t = i / 7, a = (1 - t) * (1 - t), b = 2 * (1 - t) * t, c = t * t; pts.push([a * A[0] + b * hip[0] + c * B[0], a * A[1] + b * hip[1] + c * B[1]]); }
+      for (let i = 0; i <= 22; i++) pts.push(at2(B, [Tp[0] - B[0], Tp[1] - B[1]], i / 22));
+      const S = [0];
+      for (let i = 1; i < pts.length; i++) S.push(S[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+      const sHip = S[3 + 11 + 3];
+      // shape along the seat, from the front edge (-1) through the hip (0) to the top (1):
+      // [where, half width as a share of W/2, bolster height mm, share of the width that is flat]
+      const KEYS = [[-1, 0.88, 52, 0.5], [-0.75, 0.92, 80, 0.52], [-0.4, 0.97, 96, 0.55], [0, 1, 125, 0.56], [0.3, 1, 148, 0.58],
+        [0.56, 0.95, 112, 0.6], [0.68, 0.86, 74, 0.62], [0.77, 0.62, 40, 0.7], [0.87, 0.62, 58, 0.64], [0.95, 0.58, 42, 0.67], [1, 0.5, 20, 0.76]];
+      const shape = w => {                                            // a smooth curve through the keys (Catmull-Rom)
+        let i = 0;
+        while (i < KEYS.length - 2 && w > KEYS[i + 1][0]) i++;
+        const a = KEYS[i], b = KEYS[i + 1], a0 = KEYS[Math.max(0, i - 1)], b1 = KEYS[Math.min(KEYS.length - 1, i + 2)];
+        const t = Math.max(0, Math.min(1, (w - a[0]) / (b[0] - a[0]))), h = b[0] - a[0];
+        const out = [1, 2, 3].map(c => {
+          const m0 = (b[c] - a0[c]) / Math.max(1e-6, b[0] - a0[0]) * h, m1 = (b1[c] - a[c]) / Math.max(1e-6, b1[0] - a[0]) * h;
+          const t2 = t * t, t3 = t2 * t;
+          return (2 * t3 - 3 * t2 + 1) * a[c] + (t3 - 2 * t2 + t) * m0 + (-2 * t3 + 3 * t2) * b[c] + (t3 - t2) * m1;
+        });
+        return [out[0], out[1] * k, out[2]];
+      };
+      const st = pts.map(([y, z], i) => {
+        const j0 = Math.max(0, i - 1), j1 = Math.min(pts.length - 1, i + 1);
+        let ty = pts[j1][0] - pts[j0][0], tz = pts[j1][1] - pts[j0][1]; const l = Math.hypot(ty, tz) || 1; ty /= l; tz /= l;
+        const d = S[i] - sHip, w = d < 0 ? d / (sHip - S[3]) : d / (S[S.length - 1] - sHip);
+        return { y, z, n: [tz, -ty], w: Math.max(-1, w), d };        // n: towards the person in the seat
+      });
+      // one cross-section: a flat middle and two bolsters, each a quarter ellipse rising to the bolster's top
+      const SECT = [];
+      for (let j = 0; j <= 7; j++) SECT.push([-1, j / 7]);
+      for (let j = 0; j <= 8; j++) SECT.push([0, -1 + 2 * j / 8]);
+      for (let j = 0; j <= 7; j++) SECT.push([1, j / 7]);
+      const sect = (s, x) => {
+        const [hw0, wing, c0] = shape(s.w), hw = hw0 * W / 2, f = c0 * hw;
+        if (x[0] === 0) return [x[1] * f, 0];
+        const ph = (1 - x[1]) * Math.PI / 2;                          // x[1] = 1 at the flat edge, 0 at the bolster top
+        return [x[0] * (f + (hw - f) * Math.sin(ph)), wing * (1 - Math.cos(ph))];
+      };
+      const local = (s, lx, h) => [cx + lx, s.y + s.n[0] * h, s.z + s.n[1] * h];
+      const order = [...SECT.slice(0, 8), ...SECT.slice(8, 17).slice(1, -1), ...SECT.slice(17).reverse()];   // left top to right top
+      const G = st.map(s => order.map(x => { const [lx, h] = sect(s, x); return local(s, lx, h); }));
+      const norms = grid => grid.map((row, i) => row.map((_, j) => {
+        const a = grid[Math.min(grid.length - 1, i + 1)][j], b = grid[Math.max(0, i - 1)][j];
+        const c = row[Math.min(row.length - 1, j + 1)], d = row[Math.max(0, j - 1)];
+        let n = M.norm(M.cross(M.sub(a, b), M.sub(c, d)));
+        const ref = [0, st[i].n[0], st[i].n[1]];
+        return M.dot(n, ref) < 0 ? M.scl(n, -1) : n;
+      }));
+      const NI = norms(G), GO = G.map((row, i) => row.map((q, j) => M.sub(q, M.scl(NI[i][j], th))));
+      const world = grid => grid.map(row => row.map(q => X.at(q))), wn = grid => grid.map(row => row.map(n => X.dir(n)));
+      const shell = mix(pal.seat, pal.text, 0.13), pad = mix(pal.seat, pal.text, 0.24), dark = shade(pal.seat, 0.55);
+      this.grid(world(G), wn(NI), shell, o);
+      this.grid(world(GO), wn(NI.map(r => r.map(n => M.scl(n, -1)))), shade(shell, 0.85), o);
+      // the shell's thickness along its edges: both bolster tops, the front edge and the top edge
+      const rim = (a, b) => this.poly([X.at(a[0]), X.at(a[1]), X.at(b[1]), X.at(b[0])], shell, o);
+      const last = G[0].length - 1;
+      for (let i = 0; i + 1 < G.length; i++) for (const j of [0, last]) rim([G[i][j], GO[i][j]], [G[i + 1][j], GO[i + 1][j]]);
+      for (const i of [0, G.length - 1]) for (let j = 0; j < last; j++) rim([G[i][j], GO[i][j]], [G[i][j + 1], GO[i][j + 1]]);
+
+      // padded inserts on the cushion and on the back: a soft crown that stands a little proud of the shell
+      const insert = (w0, w1) => {
+        const rows = st.filter(s => s.w >= w0 && s.w <= w1);
+        if (rows.length < 2) return;
+        const P = [], N = [], base = [];
+        rows.forEach((s, i) => {
+          const [hw0, , c0] = shape(s.w), v = rows.length > 1 ? i / (rows.length - 1) : 0.5;
+          const corner = Math.pow(Math.max(0, 1 - Math.pow(Math.abs(2 * v - 1), 5)), 1 / 5);   // rounded corners seen from above
+          const xm = c0 * hw0 * W / 2 * 0.92 * (0.55 + 0.45 * corner), lift = Math.sqrt(corner);
+          const row = [], brow = [];
+          for (let j = 0; j <= 10; j++) {
+            const u = -1 + 2 * j / 10, crown = Math.pow(Math.max(0, 1 - Math.pow(Math.abs(u), 4)), 0.5);
+            row.push(local(s, u * xm, (3 + 26 * crown * lift) * k)); brow.push(local(s, u * xm, 0));
+          }
+          P.push(row); base.push(brow);
+        });
+        const NP = norms(P);
+        this.grid(world(P), wn(NP), pad, o);
+        for (let i = 0; i + 1 < P.length; i++) for (const j of [0, 10]) rim([P[i][j], base[i][j]], [P[i + 1][j], base[i + 1][j]]);
+        for (const i of [0, P.length - 1]) for (let j = 0; j < 10; j++) rim([P[i][j], base[i][j]], [P[i][j + 1], base[i][j + 1]]);
+      };
+      insert(-0.93, -0.1);
+      insert(0.1, 0.56);
+      // harness slots at shoulder height
+      const sl = st.reduce((b, s) => (Math.abs(s.w - 0.63) < Math.abs(b.w - 0.63) ? s : b));
+      const tan = [0, -sl.n[1], sl.n[0]];
+      for (const sg of [-1, 1]) this.boxX(X, local(sl, sg * 58 * k, 3), [[1, 0, 0], tan, [0, sl.n[0], sl.n[1]]], [11, 30 * k, 3], dark, { alpha });
+      // a bracket from each slider up to the underside of the cushion
+      const yR = hip[0] + 10, yF = sy + D / 2 - 50, under = y => hip[1] + (y - hip[0]) * Math.tan(p) - th / Math.cos(p) - 2;
+      for (const sg of [-1, 1]) {
+        const x = cx + sg * W * 0.28;
+        this.prismX(X, [[yR, zb], [yF, zb], [yF, under(yF)], [yR, under(yR)]], x - 3, x + 3, shade(pal.metal, 1.1), { alpha });
+      }
     }
 
     sceneSfx4(P, shown) {
@@ -687,29 +997,32 @@
       // neutral ghost of the frame
       const f = s.frame;
       const ghost = [[f.x0, f.y0, f.z], [f.x1, f.y0, f.z], [f.x1, f.y1, f.z], [f.x0, f.y1, f.z]];
-      for (let i = 0; i < 4; i++) this.line(N.at(ghost[i]), N.at(ghost[(i + 1) % 4]), rgb(pal.mut, 0.35), 1, [5, 5]);
-      this.cockpitParts(X, this.cockpitBox, pal);
+      for (let i = 0; i < 4; i++) this.line(N.at(ghost[i]), N.at(ghost[(i + 1) % 4]), [...pal.mut, 0.35], 1, [5, 5]);
+      this.cockpit3d(X, this.cockpitBox, pal);
       this.drawCom(X);
       for (const foot of s.feet) {                                   // mount plate: actuator to rail
         const sgn = foot[0] < (f.x0 + f.x1) / 2 ? 1 : -1;
         this.boxX(X, [foot[0] + sgn * 52, foot[1], f.z + 40], [[1, 0, 0], [0, 1, 0], [0, 0, 1]], [4, 72, 58], shade(pal.metal, 1.15));
       }
-      const names = ["FL", "FR", "RL", "RR"], fb = this.frame.feedback;
+      const names = ["FL", "FR", "RL", "RR"], fb = this.frame.feedback, I = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1];
+      const down = X.dir([0, 0, -1]), upF = X.dir(Z);
+      this.joints = [];                                                                 // for checks: where each actuator meets the frame
       s.feet.forEach((foot, i) => {
-        const ext = (act[i] - center) * this.mag + center;            // displayed extension (magnified on screen only)
-        const top = X.at([foot[0], foot[1], s.hf]);                     // where the frame meets this actuator
-        const cb = [top[0], top[1], 30 + ext];                              // bottom of the casing (rod exit)
-        const ct = M.add(cb, [0, 0, s.casing]);
-        this.box([foot[0], foot[1], 6], [[1, 0, 0], [0, 1, 0], [0, 0, 1]], [45, 45, 6], pal.frame);                  // floor foot
-        this.tube([foot[0], foot[1], 12], cb, 15, pal.chrome);                                                       // moving rod
-        this.box(M.scl(M.add(cb, ct), 0.5), [[1, 0, 0], [0, 1, 0], [0, 0, 1]], [48, 48, s.casing / 2], pal.metal);    // 100x100 profile
-        if (s.motorTop) this.box(M.add(ct, [0, 0, 70]), [[1, 0, 0], [0, 1, 0], [0, 0, 1]], [40, 40, 70], shade(pal.metal, 0.75));
-        this.ball(top, 18, pal.acc);
-        if (fb && Number.isFinite(fb[i])) {                                                                          // reported position
-          const fz = 30 + (fb[i] - center) * this.mag + center;
-          this.ring([foot[0], foot[1], fz], [0, 0, 1], 30, 3, pal.ok);
+        // The casing is bolted to the frame, so it moves with the frame (same transform, no pivot between them).
+        // The rod comes out of its lower end along the casing's axis and stands on a foot on the floor.
+        const exit0 = [foot[0], foot[1], 30 + center];                                  // rod exit at neutral, frame space
+        const cb = X.at(exit0), reach = (cb[2] - 12) / Math.max(0.2, -down[2]), tip = M.add(cb, M.scl(down, reach));
+        const sgn = foot[0] < (f.x0 + f.x1) / 2 ? 1 : -1;
+        this.joints.push({ exit: cb, plate: X.at([foot[0] + sgn * 52, foot[1], f.z + 40]), tip });
+        this.box([tip[0], tip[1], 6], [I, Y, Z], [45, 45, 6], pal.frame);                // floor foot
+        this.tube(tip, cb, 15, pal.chrome, { square: true });                            // moving rod
+        this.boxX(X, M.add(exit0, [0, 0, s.casing / 2]), [I, Y, Z], [48, 48, s.casing / 2], pal.metal);   // 100x100 profile
+        if (s.motorTop) this.boxX(X, M.add(exit0, [0, 0, s.casing + 70]), [I, Y, Z], [40, 40, 70], shade(pal.metal, 0.75));
+        if (fb && Number.isFinite(fb[i])) {                                             // reported position: where the casing's end would be
+          const off = (fb[i] - act[i]) * this.mag;
+          this.ring(M.add(cb, M.scl(upF, off)), upF, 30, 3, pal.ok);
         }
-        if (this.labels) this.text(M.add(ct, [0, 0, s.motorTop ? 160 : 20]), `${names[i]} ${act[i].toFixed(1)}`, pal.text, { mono: true, center: true });
+        if (this.labels) this.text(X.at(M.add(exit0, [0, 0, s.casing + (s.motorTop ? 160 : 20)])), `${names[i]} ${act[i].toFixed(1)}`, pal.text, { mono: true, center: true });
       });
     }
 
@@ -719,10 +1032,10 @@
       const base = this.legs.map(L => [L.pv[0], L.pv[1], 4]);
       const ctr = base.reduce((s, p) => M.add(s, M.scl(p, 1 / base.length)), [0, 0, 0]);
       base.sort((a, b) => Math.atan2(a[0] - ctr[0], a[1] - ctr[1]) - Math.atan2(b[0] - ctr[0], b[1] - ctr[1]));
-      this.face(base, pal.frame, { bias: -1e6, alpha: 0.9, edge: rgb(pal.grid, 0.9) });
+      this.face(base, pal.frame, { edge: [...pal.grid, 0.9] });
       // neutral ghost of the top ring
       const ring0 = this.topRing.map(i => N.at(this.legs[i].up));
-      for (let i = 0; i < ring0.length; i++) this.line(ring0[i], ring0[(i + 1) % ring0.length], rgb(pal.mut, 0.35), 1, [5, 5]);
+      for (let i = 0; i < ring0.length; i++) this.line(ring0[i], ring0[(i + 1) % ring0.length], [...pal.mut, 0.35], 1, [5, 5]);
       const tops = this.legs.map(L => X.at(L.up));
       // reach is judged on the true pose, never on the magnified drawing
       const T1 = M.transform(P.phys, this.pivot);
@@ -756,11 +1069,11 @@
       });
       // the top platform: profile between neighbouring top joints, a plate, posts up to the cockpit frame
       const ring = this.topRing.map(i => tops[i]), top0 = this.topRing.map(i => this.legs[i].up);
-      this.face(ring, mix(pal.frame, pal.acc, 0.12), { alpha: 0.6, edge: rgb(pal.acc2, 0.85), lw: 1.1 });
+      this.face(ring, mix(pal.frame, pal.acc, 0.12), { alpha: 0.6, edge: [...pal.acc2, 0.85], lw: 1.2 });
       for (let i = 0; i < top0.length; i++) this.beamX(X, top0[i], top0[(i + 1) % top0.length], 40, 40, pal.frame, { edgeA: 0.3 });
-      if (this.outline) this.face(this.outline.map(p => X.at(p)), pal.acc, { alpha: 0.08, edge: rgb(pal.acc, 0.5) });
+      if (this.outline) this.face(this.outline.map(p => X.at(p)), pal.acc, { alpha: 0.08, edge: [...pal.acc, 0.5] });
       for (const [x, y] of this.posts || []) this.beamX(X, [x, y, this.pivot[2] + 20], [x, y, this.cockpitBox.z], 40, 40, pal.frame);
-      this.cockpitParts(X, this.cockpitBox, pal);
+      this.cockpit3d(X, this.cockpitBox, pal);
       this.drawCom(X);
       this.reach = { worst, out };
     }
@@ -771,10 +1084,10 @@
       const words = { surge: "+ surge: forward", sway: "+ sway: right", heave: "+ heave: up", pitch: "+ pitch: front up",
         roll: "+ roll: right side up", yaw: "+ yaw: nose right" };
       const arrow = pts => {
-        for (let i = 0; i + 1 < pts.length; i++) this.tube(pts[i], pts[i + 1], 6, col, { bias: 1e5 });
+        for (let i = 0; i + 1 < pts.length; i++) this.tube(pts[i], pts[i + 1], 6, col, { over: true, round: true });
         const a = pts[pts.length - 2], b = pts[pts.length - 1], d = M.norm(M.sub(b, a));
         const side = M.norm(M.len(M.cross(d, this.basis.fwd)) > 1e-6 ? M.cross(d, this.basis.fwd) : [1, 0, 0]);
-        for (const s of [-1, 1]) this.tube(b, M.add(b, M.add(M.scl(d, -R * 0.16), M.scl(side, s * R * 0.09))), 6, col, { bias: 1e5 });
+        for (const s of [-1, 1]) this.tube(b, M.add(b, M.add(M.scl(d, -R * 0.16), M.scl(side, s * R * 0.09))), 6, col, { over: true, round: true });
         this.text(b, words[axis], col, { dx: 8, dy: -6 });
       };
       const lin = { surge: [0, 1, 0], sway: [1, 0, 0], heave: [0, 0, 1] }[axis];
@@ -792,6 +1105,7 @@
     drawTexts(g) {
       if (this.o.tiny) return;
       for (const t of this.texts) {
+        t.A = this.proj(t.p);
         g.font = `${t.small ? 600 : 650} ${t.small ? 10 : 11}px ${t.mono ? MONO : "system-ui, sans-serif"}`;
         g.fillStyle = rgb(t.col, 0.95);
         const w = g.measureText(t.s).width;
@@ -863,5 +1177,6 @@
     }
   }
 
+  RigView.gpu = () => ({ webgl: GPU.ok(), soft: GPU.soft });
   window.RigView = RigView;
 })();
