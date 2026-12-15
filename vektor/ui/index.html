@@ -47,9 +47,11 @@
         <span class="label">Intensity</span>
         <div class="slider compact" id="intensityTop" data-min="0" data-max="100" data-step="1" data-unit="%"></div>
       </div>
-      <div class="state-pill" id="statePill">DISARMED</div>
-      <button class="btn arm" id="armBtn"><span>ARM</span></button>
-      <button class="btn stop" id="stopBtn" title="Stop now (Esc)"><span>STOP</span></button>
+      <div class="armgroup" id="armGroup">
+        <div class="state-pill off" id="statePill" role="status">DISARMED</div>
+        <button class="btn arm" id="armBtn"><span>ARM</span></button>
+      </div>
+      <button class="btn stop idle" id="stopBtn" title="Stop now (Esc)"><span>STOPPED</span></button>
     </header>
 
     <div class="default-bar hidden" id="defaultRigBar" role="status"><span id="defaultRigText"></span>

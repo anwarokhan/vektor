@@ -174,7 +174,7 @@ let started = false;
 function connectStream() {
   const es = new EventSource("/api/stream");
   es.onmessage = e => { try { onSnapshot(JSON.parse(e.data)); stream.ok = true; stream.at = performance.now(); } catch (_) {} };
-  es.onerror = () => { stream.ok = false; $("#statePill").textContent = "OFFLINE"; $("#statePill").className = "state-pill offline"; };
+  es.onerror = () => { stream.ok = false; $("#statePill").textContent = "OFFLINE"; $("#statePill").className = "state-pill offline"; $("#armGroup").dataset.state = "offline"; };
 }
 
 /* ------------------------------------------------------------------ nav */
@@ -223,6 +223,8 @@ function updateChrome() {
   arm.classList.toggle("armed", st !== "off");
   arm.firstElementChild.textContent = st === "off" ? "ARM" : "DISARM";
   arm.disabled = !s.rig.connected;
+  arm.title = !s.rig.connected ? "Connect a rig on the Rig page to arm it" : st === "off" ? "Let the rig move with the game" : "Ease the rig back to centre and stop sending motion";
+  $("#armGroup").dataset.state = st;
   // STOP always works (button and Esc), but it only looks urgent while something could move or is playing:
   // armed, arming or parking, a live rig, a test signal or a replay. Otherwise it shows that everything is stopped.
   const busy = st !== "off" || s.rig.armed || !!s.test || !!s.replay;
@@ -359,18 +361,24 @@ function drawScope(canvas, series, range = 1.2) {
   g.globalAlpha = 1;
   for (const s of series) {
     const d = s.data; if (!d.length) continue;
-    g.strokeStyle = s.color; g.lineWidth = s.width || 1.6; g.lineJoin = "round";
+    g.strokeStyle = s.color; g.lineWidth = s.width || 1.6; g.lineJoin = "round"; g.lineCap = "round";
+    g.setLineDash(s.dash || []);
     if (s.glow) { g.shadowColor = s.color; g.shadowBlur = 8; }
     g.beginPath();
     const T = hist.t, tEnd = T[T.length - 1];
-    let started = false;
+    let started = false, x0 = 0, x1 = 0;
     for (let i = 0; i < d.length; i++) {
       const age = tEnd - T[T.length - d.length + i];
       if (!(age <= HIST_S)) continue;                      // only the last 10 s, by time
       const x = w - age / HIST_S * w, y = h / 2 - clamp(d[i], -range, range) / range * h / 2;
-      started ? g.lineTo(x, y) : g.moveTo(x, y); started = true;
+      if (!started) x0 = x;
+      started ? g.lineTo(x, y) : g.moveTo(x, y); started = true; x1 = x;
     }
-    g.stroke(); g.shadowBlur = 0;
+    g.stroke(); g.shadowBlur = 0; g.setLineDash([]);
+    if (s.fill && started) {                                // shade between the line and zero, so this trace reads as an area
+      g.lineTo(x1, h / 2); g.lineTo(x0, h / 2); g.closePath();
+      g.globalAlpha = 0.16; g.fillStyle = s.color; g.fill(); g.globalAlpha = 1;
+    }
   }
 }
 let TC = {};          // theme colours for the canvases, refreshed when the theme changes
@@ -493,9 +501,9 @@ function frame() {
       if (window.Dash) Dash.tick();
     } else if (page === "tune") {
       drawScope($("#scopeTune"), [
-        { data: hist.inp[tuneAxis], color: TC.input, width: 1.3 },
-        { data: hist.pose[tuneAxis], color: TC.acc, width: 2, glow: true },
-        { data: hist.out[tuneAxis], color: TC.acc2, width: 1.6 },
+        { data: hist.out[tuneAxis], color: TC.acc2, width: 1.4, fill: true },
+        { data: hist.inp[tuneAxis], color: TC.input, width: 1.5, dash: [6, 5] },
+        { data: hist.pose[tuneAxis], color: TC.acc, width: 2.6, glow: true },
       ], 1.3);
       tuneLive();
     } else if (page === "games") renderGames(false);

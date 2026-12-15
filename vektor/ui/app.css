@@ -278,9 +278,9 @@ nav button:focus-visible,.seg button:focus-visible,.tabs button:focus-visible,.c
   .top-mid{display:flex;width:170px}
   .top-mid .label{display:none}
   .top{gap:10px;padding:12px 16px}
-  .state-pill{min-width:86px;padding:8px 8px}
-  .btn.arm{min-width:86px}
-  .btn.stop{min-width:80px}
+  .top .state-pill{min-width:0;padding:0 10px}
+  .top .btn.arm{min-width:84px;padding:0 14px}
+  .top .btn.stop{min-width:0;padding:0 14px}
 }
 @media (max-width:960px){
   .shell{grid-template-columns:64px 1fr}
@@ -340,15 +340,6 @@ header.top{position:relative}
 header.top::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:3px;background:var(--stripe);opacity:.9;pointer-events:none}
 .brand{position:relative}
 .brand::after{content:"";position:absolute;left:8px;right:8px;bottom:10px;height:2px;background:var(--stripe);opacity:.55;border-radius:2px}
-.btn.stop span::before{content:"";display:inline-block;width:12px;height:12px;margin-right:7px;vertical-align:-1px;background:#fff;
-  clip-path:polygon(30% 0,70% 0,100% 30%,100% 70%,70% 100%,30% 100%,0 70%,0 30%)}
-.state-pill::before{display:inline-block;margin-right:6px;font-family:"Segoe UI Symbol","Segoe UI",system-ui,sans-serif}
-.state-pill.off::before{content:"○"}
-.state-pill.arming::before{content:"◐"}
-.state-pill.live::before{content:"●"}
-.state-pill.parked::before{content:"❚❚";letter-spacing:-2px}
-.state-pill.ending::before{content:"▼"}
-.state-pill.offline::before{content:"⚠"}
 .legend .lg-input{background:var(--c-input)}
 .legend .lg-cue{background:var(--acc)}
 .legend .lg-out{background:var(--acc2)}
@@ -509,11 +500,6 @@ header.top::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height
 @media (max-width:1100px){.sess-split,.hud-body{grid-template-columns:1fr}}
 
 /* STOP when nothing is moving or playing: still clickable, but calm, so it doesn't look like something is running */
-.btn.stop.idle{background:rgba(var(--danger-rgb),.08);color:rgba(var(--danger-rgb),.95);box-shadow:inset 0 0 0 1px rgba(var(--danger-rgb),.45)}
-.btn.stop.idle span::before{background:currentColor;border-radius:2px}
-.btn.stop.idle:hover{background:rgba(var(--danger-rgb),.16)}
-.btn.stop.hit{animation:stopHit .45s ease-out}
-@keyframes stopHit{0%{transform:scale(.94);filter:brightness(1.5)}100%{transform:none;filter:none}}
 /* an Apply button whose section has changes that aren't applied yet */
 .btn.small.pending{box-shadow:0 0 0 2px rgba(var(--warn-rgb),.85);position:relative}
 .btn.small.pending::after{content:"Not applied";position:absolute;right:0;bottom:calc(100% + 4px);font:600 10px/1 var(--mono,monospace);color:var(--warn);white-space:nowrap}
@@ -545,3 +531,56 @@ a.btnlike{display:inline-flex;align-items:center;text-decoration:none}
 @media (max-width:760px){.wz-dir{grid-template-columns:1fr 1fr}}
 
 .beta-chip{display:inline-block;vertical-align:middle;margin-left:4px;padding:1px 5px;border-radius:5px;font-size:9px;letter-spacing:.12em;font-weight:700;color:var(--accent,#22D3EE);border:1px solid currentColor;opacity:.85;line-height:1.3}
+
+/* ---- motion controls in the top bar: status and ARM are one control, STOP is a separate emergency stop.
+   Shapes, not only colours, tell the states apart (ring, half, dot, pause bars, triangle, bar). */
+.armgroup{display:flex;align-items:center;gap:3px;height:42px;padding:3px;border-radius:12px;background:var(--panel);
+  border:1px solid var(--line2);transition:border-color .2s,box-shadow .2s}
+.armgroup[data-state="live"]{border-color:rgba(var(--acc-rgb),.55);box-shadow:0 0 0 3px rgba(var(--acc-rgb),.08)}
+.armgroup[data-state="arming"],.armgroup[data-state="parked"],.armgroup[data-state="ending"]{border-color:rgba(var(--warn-rgb),.5)}
+.armgroup[data-state="offline"]{border-color:rgba(var(--danger-rgb),.55)}
+.top .state-pill{display:flex;align-items:center;gap:8px;height:34px;padding:0 14px;min-width:118px;justify-content:flex-start;
+  border:0;border-radius:9px;background:transparent;box-shadow:none;font:650 11.5px/1 var(--mono);letter-spacing:.12em;color:var(--mut)}
+.top .state-pill::before{content:"";flex:none;width:9px;height:9px;border-radius:50%;box-sizing:border-box;margin:0}
+.top .state-pill.off::before{border:1.6px solid var(--dim)}
+.top .state-pill.arming::before{background:conic-gradient(var(--warn) 0 50%,transparent 0);border:1.6px solid var(--warn)}
+.top .state-pill.live{color:var(--text);background:rgba(var(--acc-rgb),.12)}
+.top .state-pill.live::before{background:var(--acc);box-shadow:0 0 0 3px rgba(var(--acc-rgb),.18);animation:livePulse 1.6s ease-in-out infinite}
+.top .state-pill.parked,.top .state-pill.ending{color:var(--warn)}
+.top .state-pill.parked::before{border-radius:1px;width:9px;background:linear-gradient(90deg,var(--warn) 0 35%,transparent 35% 65%,var(--warn) 65%)}
+.top .state-pill.ending::before{border-radius:0;background:var(--warn);clip-path:polygon(0 15%,100% 15%,50% 95%)}
+.top .state-pill.offline{color:var(--text)}
+.top .state-pill.offline::before{border-radius:1px;height:3px;background:var(--danger)}
+@keyframes livePulse{50%{box-shadow:0 0 0 5px rgba(var(--acc-rgb),0)}}
+
+.top .btn.arm,.top .btn.stop{display:inline-flex;align-items:center;justify-content:center;gap:9px;height:34px;padding:0 20px;
+  border-radius:9px;font-weight:700;font-size:13px;line-height:1;letter-spacing:.1em;filter:none;transition:background .15s,color .15s,box-shadow .15s}
+.top .btn.arm{min-width:104px;background:var(--acc);color:var(--acc-ink);box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
+.top .btn.arm:hover:not(:disabled){background:var(--acc-hi)}
+.top .btn.arm.armed{background:transparent;color:var(--text);box-shadow:inset 0 0 0 1px var(--line2)}
+.top .btn.arm.armed:hover{background:rgba(var(--text-rgb),.06);box-shadow:inset 0 0 0 1px rgba(var(--text-rgb),.35)}
+.top .btn.arm:disabled{background:repeating-linear-gradient(135deg,transparent 0 6px,rgba(var(--text-rgb),.045) 6px 12px);
+  color:var(--dim);box-shadow:inset 0 0 0 1px var(--line);cursor:not-allowed;filter:none}
+
+/* the emergency stop: an octagon, solid red whenever something could move or is playing */
+.top .btn.stop{height:42px;min-width:118px;border-radius:12px;color:#fff;background:var(--danger-lo);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.12),inset 0 1px 0 rgba(255,255,255,.18),0 6px 18px -10px rgba(var(--danger-rgb),.9)}
+.top .btn.stop:hover{background:var(--danger-hi)}
+.top .btn.stop span{display:inline-flex;align-items:center;gap:9px}
+.top .btn.stop span::before{content:"";flex:none;width:14px;height:14px;background:currentColor;
+  clip-path:polygon(30% 0,70% 0,100% 30%,100% 70%,70% 100%,30% 100%,0 70%,0 30%)}
+.top .btn.stop.idle{background:var(--panel);color:var(--mut);box-shadow:inset 0 0 0 1px var(--line2)}
+.top .btn.stop.idle span::before{background:rgba(var(--danger-rgb),.85)}
+.top .btn.stop.idle:hover{color:var(--text);box-shadow:inset 0 0 0 1px rgba(var(--danger-rgb),.6);background:rgba(var(--danger-rgb),.08)}
+.top .btn.stop.hit{animation:stopHit .45s ease-out}
+@keyframes stopHit{0%{transform:scale(.95);filter:brightness(1.4)}100%{transform:none;filter:none}}
+.top .btn.arm:focus-visible,.top .btn.stop:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+/* live response legend: the swatches show the same line styles as the chart, so they read without colour */
+.legend i{width:22px}
+.legend .lg-input{height:2px;border-radius:0;background:repeating-linear-gradient(90deg,var(--c-input) 0 6px,transparent 6px 10px)}
+.legend .lg-cue{height:4px;background:var(--acc);box-shadow:0 0 6px var(--acc)}
+.legend .lg-out{height:10px;border-radius:2px 2px 0 0;background:linear-gradient(var(--acc2) 0 2px,color-mix(in srgb,var(--acc2) 22%,transparent) 2px)}
+@media (prefers-reduced-motion:reduce){.top .state-pill.live::before{animation:none}}
+.game-chip>div{min-width:0}
+.top-mid,.armgroup,.top .btn.stop{flex:none}
