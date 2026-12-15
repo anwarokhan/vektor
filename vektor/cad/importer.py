@@ -103,6 +103,26 @@ def _parts_report(parts, det, options, kinds=None):
     options[0]["_groups"] = glist
 
 
+def _seat_first(options):
+    """Put first the forward choice where the seat sits behind the pedals and wheel (the driver faces forward).
+    True if the model has a seat to go by."""
+    def score(o):
+        its = [it for v in (o.get("model_at") or {}).values() for it in v if it["t"] == "box"]
+        seat = [it["c"] for it in its if it.get("k") == "seat"]
+        front = [it["c"] for it in its if it.get("k") in ("pedals", "wheel", "wheelbase")]
+        if not seat or not front:
+            return None
+        s, f = seat[0], [sum(q[i] for q in front) / len(front) for i in range(3)]
+        d = math.hypot(f[0] - s[0], f[2] - s[2]) or 1.0
+        return (f[2] - s[2]) / d
+    scores = [score(o) for o in options]
+    if any(v is None for v in scores):
+        return False
+    best = max(range(len(options)), key=lambda i: scores[i])
+    options.insert(0, options.pop(best))
+    return True
+
+
 def _all_screens(o, g):
     its = (o.get("model_at") or {}).get(g) or []
     return bool(its) and all(it.get("g") == "screens" for it in its)
@@ -140,6 +160,10 @@ def propose(path):
             legs, fit = D.to_vektor_hex(hexd, o["deg"])
             o["legs"], o["fit"] = legs, fit
         _parts_report(parts, hexd, options)
+        groups = options[0].pop("_groups")
+        if _seat_first(options):
+            hexd["evidence"].append("Forward picked from the seat towards the pedals and wheel")
+        options[0]["_groups"] = groups
         rot = hexd["subtype"] == "rotary"
         L0 = options[0]["legs"]
         summary = {"type": "6DOF rotary (crank arms)" if rot else "6DOF linear actuators", "legs": 6,
@@ -156,6 +180,10 @@ def propose(path):
             lay = D.to_vektor_sfx4(sfx, flip)
             options.append({"deg": 180.0 if flip else 0.0, "sfx4_layout": lay})
         _parts_report(parts, sfx, options)
+        groups = options[0].pop("_groups")
+        if _seat_first(options):
+            sfx["evidence"].append("Forward picked from the seat towards the pedals and wheel")
+        options[0]["_groups"] = groups
         lay = options[0]["sfx4_layout"]["positions"]
         length = (lay["fl"][1] + lay["fr"][1]) / 2 - (lay["rl"][1] + lay["rr"][1]) / 2
         width = ((lay["fl"][0] - lay["fr"][0]) + (lay["rl"][0] - lay["rr"][0])) / 2

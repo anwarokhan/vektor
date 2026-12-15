@@ -219,8 +219,26 @@ def detect_hexapod(parts):
     if best is None:
         return None
     _, up, lows, ups, pairs, L, best_hint = best
-    big = max(parts, key=lambda q: q.half[0] * q.half[1])
-    if dot(sub(mean(ups), big.c), up) < 0:        # the base sits under the top joints
+    # Which way is up. The base plate sits under the joints: the biggest flat part inside the ring's footprint
+    # (not anywhere in the model: a full rig's upper frame has bigger plates, above the platform). A Y-up or Z-up
+    # model (nearly every CAD program) is only turned over if most of the model's volume agrees.
+    k = max(range(3), key=lambda i: abs(up[i]))
+    if k in (1, 2) and up[k] < 0:                  # start from the CAD program's own up
+        up = scl(up, -1)
+        lows, ups = ups, lows
+        pairs = [(j, i) for i, j in pairs]
+    cen = mean(lows + ups)
+    x, y = _perp(up)
+    reach = max(math.hypot(dot(sub(q, cen), x), dot(sub(q, cen), y)) for q in lows + ups)
+    flat = [q for q in parts if q.leaf and q.half[2] < 0.3 * q.half[1]
+            and math.hypot(dot(sub(q.c, cen), x), dot(sub(q.c, cen), y)) < 1.2 * reach]
+    big = max(flat or parts, key=lambda q: q.half[0] * q.half[1])
+    flip = dot(sub(mean(ups), big.c), up) < 0      # the base plate is above the top joints
+    if k in (1, 2) and flip:                       # ... and most of the model's volume is below them too
+        mid = (dot(mean(lows), up) + dot(mean(ups), up)) / 2
+        solid = [q for q in parts if q.leaf]
+        flip = sum(_volume(q) for q in solid if dot(q.c, up) < mid) > sum(_volume(q) for q in solid if dot(q.c, up) > mid)
+    if flip:
         up = scl(up, -1)
         lows, ups = ups, lows
         pairs = [(j, i) for i, j in pairs]

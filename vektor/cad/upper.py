@@ -110,6 +110,20 @@ def profile_of(p):
     return ax, w, h, half_len, c, u, st
 
 
+KIND_WORDS = {"screen": MONITOR_WORDS, "seat": SEAT_WORDS, "pedals": PEDAL_WORDS, "handbrake": HANDBRAKE_WORDS,
+              "shifter": SHIFT_WORDS, "wheelbase": WHEELBASE_WORDS, "wheel": WHEEL_WORDS, "accessory": ACCESSORY_WORDS}
+
+
+def fitting_key(p, k):
+    """Which fitting a part belongs to: the highest component in its path named like the fitting (each of three
+    monitors is its own "Model Monitor:n", wherever the whole upper rig sits in the assembly), else its parent."""
+    segs = [s for s in (p.path or "").split("/") if s]
+    for i in range(1, len(segs)):
+        if KIND_WORDS[k].search(segs[i]):
+            return "/".join(segs[:i + 1])
+    return "/".join(segs[:-1]) or (p.product or p.name or "Part")
+
+
 def kind_of(p):
     lab = (p.path or "") + " " + (p.product or "")
     leaf = (p.path or "").split("/")[-1] + " " + (p.product or "")
@@ -148,7 +162,7 @@ def gather(parts):
         k = kind_of(p)
         if k:
             # a fitting is the top-level component it sits in (Moza R9 Base Mount Plate:1/Moza R9:1 -> one base)
-            by_fit.setdefault((k, _top_group(p)), []).append(p)
+            by_fit.setdefault((k, fitting_key(p, k)), []).append(p)
             continue
         prof = profile_of(p)
         if prof:
@@ -262,6 +276,8 @@ def build(parts, to, up, cad_up=None):
         out.append(([id(p)], it))
     for k, ps in fittings:
         c, axes, half = _box_of(ps)
+        if max(half) < 6:
+            continue                                   # a screw that happens to sit in a fitting's folder
         it = {"t": "box", "k": k, "c": r1(to(c)), "ax": [r4(D.unit(vec(x))) for x in axes], "half": [round(h, 1) for h in half]}
         if k == "screen" or any(id(p) in scr for p in ps):
             it["g"] = "screens"

@@ -97,6 +97,12 @@ class Hexapods(Tmp):
         text, _ = cadgen.hexapod(up="y")
         self.check_rotary(importer.propose(write(self.dir, "hex.step", text)), cadgen.ROTARY)
 
+    def test_full_rig_with_a_big_upper_rig_stays_upright(self):
+        # the upper rig's plates are bigger than the base: up must still come from the platform, not them
+        for up in ("y", "z"):
+            text, _ = cadgen.hexapod(up=up, cockpit=True, big_upper=True)
+            self.check_rotary(importer.propose(write(self.dir, "hex.step", text)), cadgen.ROTARY)
+
     def test_unnamed_parts_still_work(self):
         text, _ = cadgen.hexapod(named=False)
         res = importer.propose(write(self.dir, "hex.step", text))

@@ -107,7 +107,7 @@ LINEAR = {"type": "linear", "base_radius": 420.0, "base_angle": 18.0, "pivot_hei
           "rod_length": 640.0, "top_radius": 330.0, "top_angle": 14.0, "rotation": 0.0}
 
 
-def hexapod(p=ROTARY, up="z", named=True, cockpit=False):
+def hexapod(p=ROTARY, up="z", named=True, cockpit=False, big_upper=False):
     """A hexapod model: base and top plates, motors, crank arms, ball joints and rods; with cockpit=True, an
     upper rig on top: a frame 1400 x 600 centred 200 mm ahead of the platform centre and a seat behind."""
     legs = hex_legs(p)
@@ -134,6 +134,10 @@ def hexapod(p=ROTARY, up="z", named=True, cockpit=False):
     if cockpit:
         w.box(nm("Upper frame", "Body7"), rot([0, 200, top_h + 38 + 40]), [X, Y, Z], [300, 700, 40])
         w.box(nm("Seat", "Body8"), rot([0, -150, top_h + 38 + 80 + 260]), [X, Y, Z], [260, 280, 260])
+    if big_upper:   # a full rig: a wide, heavy upper rig with plates bigger than the base (monitor shelf, deck)
+        w.box(nm("Monitor shelf", "Body9"), rot([0, 300, top_h + 900]), [X, Y, Z], [900, 400, 10])
+        w.box(nm("Seat", "Body8"), rot([0, -150, top_h + 38 + 80 + 260]), [X, Y, Z], [260, 280, 260])
+        w.box(nm("Deck", "Body10"), rot([0, 0, top_h + 60]), [X, Y, Z], [700, 800, 12])
     return w.text(), legs
 
 
