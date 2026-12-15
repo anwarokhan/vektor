@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vektor (beta) · free motion software for DIY sim rigs</title>
-<meta name="description" content="Vektor is a free Windows app that turns game telemetry into motion for DIY motion simulator rigs: SFX-100 style 4DOF rigs and rotary 6DOF platforms.">
+<meta name="description" content="Vektor is a free Windows app that turns game telemetry into motion for DIY motion simulator rigs: four-actuator rigs like the SFX-100, rotary and linear 6DOF platforms, and rigs imported from CAD.">
 <link rel="icon" href="img/vektor.svg">
 <style>
 :root{--bg:#070b14;--panel:#0e1526;--line:#1d2840;--text:#e6edf8;--mut:#8a97b0;--cyan:#22d3ee;--violet:#7c3aed;--amber:#f5a524}
@@ -69,7 +69,7 @@ footer p{margin:6px 0}
   <div class="hero">
     <div>
       <h1>Motion for your <span>DIY sim rig</span>, free.</h1>
-      <p class="lead">Vektor reads what your car or plane is doing in the game and moves your rig to match. It runs SFX-100 style 4DOF rigs and rotary 6DOF platforms, shows your own rig moving on screen before you ever arm it, and costs nothing.</p>
+      <p class="lead">Vektor reads what your car or plane is doing in the game and moves your rig to match. It runs any rig it can draw: four-actuator rigs like the SFX-100, rotary and linear 6DOF platforms, little desktop servo models, or your own design straight from CAD. You watch your rig move on screen before you ever arm it, and it costs nothing.</p>
       <div class="cta">
         <a class="btn primary" href="https://github.com/anwarokhan/vektor/releases/latest/download/Vektor-Setup.exe">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
@@ -99,13 +99,15 @@ footer p{margin:6px 0}
       <div>
         <h2>Rigs and games</h2>
         <ul class="list">
-          <li><b>4DOF:</b> four SFX-100 style linear actuators on an ESP32 controller (heave, pitch and roll).</li>
-          <li><b>6DOF:</b> rotary Stewart platforms on the stock open-source 6DOF controller firmware.</li>
+          <li><b>4DOF:</b> four linear actuators wherever they sit under your frame, SFX-100 style (heave, pitch and roll).</li>
+          <li><b>6DOF:</b> Stewart platforms with rotary arms swinging in or out, wide-top frames, linear actuators in 6-6, 6-3 or 3-3 layouts, and small desktop servo models.</li>
+          <li><b>Your own design:</b> import a STEP file and Vektor builds the rig from it, actuators, seat and all.</li>
+          <li><b>Controllers:</b> 4-actuator rigs run the SFX4 ESP32 firmware that comes with Vektor. 6DOF rigs work with any controller that reads the open 6-axis serial format, like the stock open-source rotary controller, and you can change the axis order and direction to match yours.</li>
           <li><b>Games:</b> Assetto Corsa, Assetto Corsa Competizione, DiRT Rally 2.0, EA SPORTS WRC, F1 25, Ace Combat 7 and Ace Combat 8, with more on the way.</li>
           <li>Several rigs saved side by side, with one marked as your default.</li>
         </ul>
       </div>
-      <div class="shot"><img src="img/rig-6dof.jpg" alt="A rotary 6DOF platform drawn by Vektor" loading="lazy"></div>
+      <div class="shot"><img src="img/rig-6dof.jpg" alt="A rotary 6DOF platform drawn by Vektor, one of the rig types it can show and drive" loading="lazy"></div>
     </div>
   </section>
 

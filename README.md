@@ -2,7 +2,7 @@
 
 > **Vektor is in beta testing.** It works, but it's still being tested on real rigs, so expect bugs. Keep an emergency stop that cuts power to your drives within reach whenever the rig is armed.
 
-Vektor is a free Windows app for DIY motion simulator rigs. It reads telemetry from your game, turns it into seat motion and sends that to your rig's controller. It runs SFX-100 style 4DOF rigs and rotary 6DOF platforms, and it draws your rig on screen so you can watch what it will do before you arm anything.
+Vektor is a free Windows app for DIY motion simulator rigs. It reads telemetry from your game, turns it into seat motion and sends that to your rig's controller. It runs any rig its visualizer can draw: four-actuator rigs like the SFX-100, rotary and linear 6DOF platforms, desktop servo models, or your own design imported from CAD. You can watch your rig do it on screen before you arm anything.
 
 **Download:** https://anwarokhan.github.io/vektor (Windows 10 and 11, 64-bit)
 
@@ -17,8 +17,9 @@ Vektor is a free Windows app for DIY motion simulator rigs. It reads telemetry f
 
 ## Rigs
 
-- **SFX4 4DOF:** four linear actuators (heave, pitch and roll) on an ESP32 running the SFX4 firmware in `firmware/SFX4`. Its defaults match a stock SFX-100 build: drives at P98 = 20 (100 pulses per mm on a 5 mm ball screw) and the SFX-100 starting speed of 1200 rpm, which is 100 mm/s. Flash firmware 1.0.2 from this repo. Older 1.0.1 firmware stops at 4000 pulses a second, and Vektor tells you if that's what it finds.
-- **6DOF rotary:** Stewart platforms on the open-source 6DOF controller by [Christopher Knauf](https://github.com/knaufinator/6DOF-Rotary-Stewart-Motion-Simulator). Vektor sends that controller's serial format. The stock firmware has no watchdog, so on STOP it holds its last position.
+- **4DOF:** four linear actuators placed wherever they sit under your frame (heave, pitch and roll) on an ESP32 running the SFX4 firmware in `firmware/SFX4`. Its defaults match a stock SFX-100 build: drives at P98 = 20 (100 pulses per mm on a 5 mm ball screw) and the SFX-100 starting speed of 1200 rpm, which is 100 mm/s. Flash firmware 1.0.2 from this repo. Older 1.0.1 firmware stops at 4000 pulses a second, and Vektor tells you if that's what it finds.
+- **6DOF:** Stewart platforms with rotary arms swinging in or out, wide-top frames, linear actuators in 6-6, 6-3 or 3-3 layouts, and small desktop servo models. Vektor sends a pose in the open 6-axis serial format read by the open-source rotary controller by [Christopher Knauf](https://github.com/knaufinator/6DOF-Rotary-Stewart-Motion-Simulator), and any controller that reads the same format works too; the axis order and direction are adjustable. The stock rotary firmware has no watchdog, so on STOP it holds its last position.
+- **Your own design:** import a STEP file of your rig and Vektor builds it from the model, so whatever it can draw, it can drive.
 
 ## Games
 
