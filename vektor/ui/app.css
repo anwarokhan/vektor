@@ -191,7 +191,8 @@ input:focus,select:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(var(
 .log{margin:12px 0 0;max-height:150px;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;font:11.5px/1.5 var(--mono);color:var(--mut);white-space:pre-wrap}
 .form{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px}
 .form label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--mut)}
-.form input{width:100%}
+.form input,.form select{width:100%}
+.form.one{grid-template-columns:1fr;max-width:320px;margin-top:10px}
 .divider{height:1px;background:var(--line);margin:16px 0}
 .order{display:flex;gap:6px;flex-wrap:wrap}
 .order select{min-width:92px;padding:6px 8px;font-size:12.5px}
@@ -584,3 +585,8 @@ a.btnlike{display:inline-flex;align-items:center;text-decoration:none}
 @media (prefers-reduced-motion:reduce){.top .state-pill.live::before{animation:none}}
 .game-chip>div{min-width:0}
 .top-mid,.armgroup,.top .btn.stop{flex:none}
+
+/* the physical envelope guard is holding motion back (envelope.py) */
+.guard-note{margin:0 0 8px;padding:6px 10px;border-radius:8px;font-size:12px;line-height:1.35;color:var(--fg);
+  background:rgba(var(--warn-rgb),.12);border:1px solid rgba(var(--warn-rgb),.45)}
+.guard-note b{font-weight:600}

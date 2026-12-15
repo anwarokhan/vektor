@@ -147,3 +147,28 @@ def sfx4(length=1000.0, width=600.0, casing=430.0, stroke_in_name=True):
     w.box("Cockpit frame", [0, 150, 40 + casing + 120], [[1, 0, 0], [0, 1, 0], [0, 0, 1]], [360, 800, 40])
     w.box("Seat", [0, -120, 40 + casing + 420], [[1, 0, 0], [0, 1, 0], [0, 0, 1]], [260, 280, 260])
     return w.text()
+
+
+def upper_rig(monitors=True, named=True):
+    """An upper rig on its own, Y-up like Fusion and SolidWorks: a 40 x 40 / 80 x 40 aluminium profile frame,
+    a seat at the back, a wheel and pedals at the front, and three monitors on a bar above the wheel."""
+    w = StepWriter()
+    X, Y, Z = [1, 0, 0], [0, 1, 0], [0, 0, 1]            # Y up, +Z forward, +X to the driver's left
+    nm = (lambda a: a) if named else (lambda a: "Component")
+    for x in (-280, 280):                                  # long rails, 80 x 40 on edge
+        w.segment(nm("Profile 8040 rail"), [x, 40, -700], [x, 40, 700], (20, 40), side=X)
+    for z in (-660, -200, 300, 660):                       # cross members 40 x 40
+        w.segment(nm("Profile 4040 cross"), [-260, 20, z], [260, 20, z], (20, 20), side=Y)
+    for x in (-280, 280):                                  # uprights for the wheel deck
+        w.segment(nm("Profile 4040 upright"), [x, 80, 250], [x, 600, 250], (20, 20), side=X)
+    w.segment(nm("Profile 4040 deck"), [-260, 620, 250], [260, 620, 250], (20, 20), side=Y)
+    w.box("Racing seat", [0, 420, -450], [Y, X, Z], [380, 270, 300])
+    w.box("Steering wheel", [0, 700, 120], [X, Y, Z], [150, 140, 30])
+    w.box("Pedal set", [0, 160, 560], [X, Z, Y], [190, 160, 120])
+    if monitors:
+        w.segment("Monitor stand bar", [-700, 900, 330], [700, 900, 330], (20, 20), side=Y)
+        w.box("Monitor centre", [0, 950, 300], [X, Y, Z], [360, 210, 30])
+        for s in (-1, 1):
+            d = unit([1, 0, -s * 0.8]) if s > 0 else unit([1, 0, 0.8])
+            w.box("Monitor side", [s * 650, 950, 0], [d, Y, cross(d, Y)], [360, 210, 30])
+    return w.text()

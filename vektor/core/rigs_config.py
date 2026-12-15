@@ -10,6 +10,10 @@ import math
 import os
 import re
 
+from .envelope import clean_parts
+
+HEX_CAD = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "ui", "assets", "hex_cad.json")
+
 PROFILE_KEYS = ("rig", "sfx4_config", "sfx4_layout", "knauf6", "hex_layout")
 DEFAULT_NAME = "Default"
 
@@ -23,6 +27,7 @@ SFX4_LAYOUT = {
     "mount_height": 280.0,      # bottom of the frame above the floor at neutral, mm
     "casing_length": 430.0,     # aluminium actuator casing, mm
     "motor_on_top": True,
+    "foot_angle": 15.0,         # how far each actuator's swivel foot tilts either way, degrees
 }
 
 
@@ -42,9 +47,12 @@ def clean_sfx4_layout(v):
         p = out["positions"]
         p["fr"] = [-p["fl"][0], p["fl"][1]]
         p["rr"] = [-p["rl"][0], p["rl"][1]]
-    for k, lo, hi in (("mount_height", 50, 1500), ("casing_length", 150, 1200)):
+    for k, lo, hi in (("mount_height", 50, 1500), ("casing_length", 150, 1200), ("foot_angle", 2, 89)):
         if k in v:
-            out[k] = max(lo, min(hi, float(v[k])))
+            x = float(v[k])
+            if not math.isfinite(x):
+                raise ValueError("Actuator sizes must be numbers.")
+            out[k] = max(lo, min(hi, x))
     out["motor_on_top"] = bool(v.get("motor_on_top", True))
     if v.get("cockpit"):
         p = out["positions"]
@@ -143,6 +151,17 @@ def clean_cockpit(v, base=None):
         out["side"] = max(COCKPIT_LIMITS["side"][0], min(COCKPIT_LIMITS["side"][1], -out["com_side"])) + 0.0
     if v.get("com_from") in ("model", "manual"):
         out["com_from"] = v["com_from"]
+    # an upper-rig model from a CAD import (upper_models.py), drawn in place of the generic one; None removes it
+    if "model" in v:
+        mid = v.get("model")
+        if mid is None or mid == "":
+            out.pop("model", None)
+            out.pop("model_name", None)
+        elif isinstance(mid, str) and re.fullmatch(r"[0-9a-f]{12}", mid):
+            out["model"] = mid
+            out["model_name"] = str(v.get("model_name") or out.get("model_name") or "")[:80]
+        else:
+            raise ValueError("That upper-rig model isn't valid.")
     return out
 
 
@@ -259,7 +278,28 @@ def clean_hex_layout(v):
     if params.get("arm_dir") in ("out", "in"):
         out["params"]["arm_dir"] = params["arm_dir"]
     out["cockpit"] = clean_cockpit(v.get("cockpit"), out["cockpit"])
+    out["parts"] = clean_parts(v.get("parts"), hex_is_linear(out))
     return out
+
+
+def hex_is_linear(lay):
+    if lay["preset"] == "imported":
+        return not all(L.get("rotary") for L in lay["legs"])
+    if lay["preset"] == "custom":
+        return lay["params"].get("type") == "linear"
+    return False
+
+
+def hex_geometry(v):
+    """(legs, where they came from, cleaned layout) for a hex layout: the built-in model, custom numbers or an
+    imported model's legs."""
+    lay = clean_hex_layout(v)
+    if lay["preset"] == "custom":
+        return hex_legs(lay["params"]), "your custom numbers", lay
+    if lay["preset"] == "imported":
+        return lay["legs"], "your imported model", lay
+    with open(HEX_CAD, encoding="utf-8") as f:
+        return json.load(f)["legs"], "the built-in CAD model", lay
 
 
 def hex_legs(params):

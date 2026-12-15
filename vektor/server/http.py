@@ -126,6 +126,12 @@ def make_handler(engine, port):
                         "presets": list(PRESETS), "rigs": {"sfx4": "SFX4 4DOF", "knauf6": "6DOF hexapod"},
                         "hex_templates": RC.HEX_TEMPLATES, "hex_params": RC.HEX_PARAMS,
                         "sims": catalog.listing(GAMES), "sim_groups": catalog.GROUPS})
+                if path == "/api/upper_model":
+                    from ..core import upper_models
+                    m = upper_models.load(engine.home, (q.get("id") or [""])[0])
+                    if m is None:
+                        return self._send(404, {"error": "No such upper-rig model."})
+                    return self._send(200, m, extra={"Cache-Control": "max-age=31536000, immutable"})
                 if path == "/api/profile":
                     game = (q.get("game") or [""])[0]
                     if game not in GAMES:

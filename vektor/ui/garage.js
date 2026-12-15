@@ -221,16 +221,31 @@
     const fw = $("#cadForward"); fw.innerHTML = "";
     p.forward_options.forEach((o, i) => fw.append(el("button", { type: "button", class: i === 0 ? "on" : "", "data-i": i,
       onclick: () => { pending.option = i; $$("#cadForward button").forEach(b => b.classList.toggle("on", +b.dataset.i === i)); previewImport(); } },
-      p.kind === "sfx4" ? (i === 0 ? "As modelled" : "Turned round") : `Option ${i + 1} (${Math.round(o.deg)}°)`)));
+      p.kind === "sfx4" || p.kind === "upper" ? (i === 0 ? "As modelled" : "Turned round") : `Option ${i + 1} (${Math.round(o.deg)}°)`)));
     const KIND = { upper: "upper rig", platform: "platform top", motion: "moves the rig", base: "base" };
     const parts = $("#cadParts"); parts.innerHTML = "";
     for (const g of p.groups || []) {
       const cb = el("input", { type: "checkbox", "data-g": g.id, onchange: () => previewImport() });
       cb.checked = g.kind === "upper";
       parts.append(el("label", { class: "part-row", title: g.name }, cb, el("span", {}, g.name),
-        el("small", {}, `${g.parts} part${g.parts === 1 ? "" : "s"} · ${KIND[g.kind] || g.kind}`)));
+        el("small", {}, `${g.parts} part${g.parts === 1 ? "" : "s"} · ${KIND[g.kind] || g.kind}${g.screens ? " · monitors" : ""}`)));
     }
     $("#cadStrokeRow").classList.toggle("hidden", p.kind !== "sfx4");
+    // an upper rig on its own goes onto one of your rigs; nothing else about that rig changes
+    const only = p.kind === "upper";
+    $("#cadTargetRow").classList.toggle("hidden", !only);
+    $("#cadNameRow").classList.toggle("hidden", only);
+    $("#cadSaveUse").classList.toggle("hidden", only);
+    $("#cadSave").textContent = only ? "Put it on this rig" : "Save to Garage";
+    $("#cadSaveNote").textContent = only
+      ? "The rig keeps its own legs or actuators and where the upper rig sits on them; only the upper rig's model, size and centre of mass change. Display only: motion isn't affected."
+      : "Saving adds the rig to your Garage. It isn't used until you pick it. An SFX4 rig starts uncalibrated: confirm its numbers on the Rig page before arming.";
+    if (only) {
+      const t = $("#cadTarget"); t.innerHTML = "";
+      for (const r of (G && G.rigs) || []) t.append(el("option", { value: r.name }, r.name + (r.name === G.current ? " (in use)" : "")));
+      t.value = (G && G.current) || "";
+      t.onchange = previewImport;
+    }
     $("#cadStroke").value = p.stroke || 100;
     $("#cadName").value = fname.replace(/\.[^.]+$/, "").replace(/\.vektor-cad$/, "").replace(/[^\w \-.()']/g, " ").trim().slice(0, 40) || "Imported rig";
     $("#cadSaveUse").disabled = S && S.safety.state !== "off";
@@ -247,17 +262,60 @@
     return { length: r1(hi[2] - lo[2]), width: r1(hi[0] - lo[0]), forward: r1(fwd), side: r1(side), height: r1(Math.max(0, lo[1])),
       com_forward: r1(com[2] - fwd), com_side: r1(com[0] - side), com_height: r1(Math.max(0, com[1] - lo[1])), mount: "model", com_from: "model" };
   }
+  /* The upper rig part by part from the ticked groups (vektor/cad/upper.py assemble()): positions from the
+     middle and bottom of its frame, the frame's size, and the cockpit placed on that frame. */
+  function modelFrom(o) {
+    const ticked = $$("#cadParts input:checked").map(i => i.dataset.g);
+    const items = ticked.flatMap(g => (o.model_at || {})[g] || []);
+    if (!items.length) return null;
+    const box = it => {
+      if (it.t === "bar") {
+        const d = it.b.map((x, i) => x - it.a[i]), n = Math.hypot(...d) || 1, ax = d.map(x => x / n), u = it.u;
+        const v = [ax[1] * u[2] - ax[2] * u[1], ax[2] * u[0] - ax[0] * u[2], ax[0] * u[1] - ax[1] * u[0]];
+        const e = [0, 1, 2].map(i => Math.abs(u[i]) * it.w / 2 + Math.abs(v[i]) * it.h / 2);
+        return [[0, 1, 2].map(i => Math.min(it.a[i], it.b[i]) - e[i]), [0, 1, 2].map(i => Math.max(it.a[i], it.b[i]) + e[i])];
+      }
+      const e = [0, 1, 2].map(i => it.ax.reduce((s, a, j) => s + Math.abs(a[i]) * it.half[j], 0));
+      return [it.c.map((v, i) => v - e[i]), it.c.map((v, i) => v + e[i])];
+    };
+    let frame = o.extrusion ? items.filter(it => it.t === "bar" && it.g !== "screens") : [];
+    if (!frame.length) frame = items.filter(it => it.g !== "screens");
+    if (!frame.length) frame = items;
+    const bs = frame.map(box), lo = [0, 1, 2].map(i => Math.min(...bs.map(b => b[0][i]))), hi = [0, 1, 2].map(i => Math.max(...bs.map(b => b[1][i])));
+    const ref = [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2], sh = v => [v[0] - ref[0], v[1] - ref[1], v[2] - ref[2]];
+    return { v: 1, name: pending.fname, extrusion: !!o.extrusion, ref, screens: items.some(it => it.g === "screens"),
+      size: { length: hi[2] - lo[2], width: hi[0] - lo[0], height: hi[1] - lo[1] },
+      items: items.map(it => Object.assign({}, it, it.a ? { a: sh(it.a), b: sh(it.b) } : {}, it.c ? { c: sh(it.c) } : {})) };
+  }
+  function withModel(up, m) {
+    if (!up || !m) return up;
+    const com = [up.side + up.com_side, up.height + up.com_height, up.forward + up.com_forward];
+    const h = Math.max(0, m.ref[1]);
+    return Object.assign({}, up, { length: m.size.length, width: m.size.width, forward: m.ref[2], side: m.ref[0], height: h,
+      com_forward: com[2] - m.ref[2], com_side: com[0] - m.ref[0], com_height: Math.max(0, com[1] - h), model: m });
+  }
   function previewImport() {
     if (!pending || !pending.p.ok || !previewView) return;
     const p = pending.p, o = p.forward_options[pending.option];
-    const up = upperFrom(o), mm = v => `${Math.abs(Math.round(v))} mm`;
+    const m = modelFrom(o), up = withModel(upperFrom(o), m), mm = v => `${Math.abs(Math.round(v))} mm`;
     $("#cadUpper").textContent = up
       ? `${Math.round(up.length)} × ${Math.round(up.width)} mm, its centre ${mm(up.forward)} ${up.forward >= 0 ? "ahead of" : "behind"} the platform's centre. ` +
         `Centre of mass about ${mm(up.com_forward)} ${up.com_forward >= 0 ? "ahead of" : "behind"} its middle and ${mm(up.com_height)} up, estimated from the parts' sizes. ` +
         "Saved as placed in the model; you can edit it or centre it on the centre of mass on the Rig page."
       : "No upper rig ticked. Vektor will use the Rig page numbers, or centre the upper rig on a centre of mass you enter there.";
     let cfg;
-    if (p.kind === "sfx4") {
+    if (p.kind === "upper") {
+      const r = G && G.rigs.find(x => x.name === $("#cadTarget").value);
+      if (!r) return;
+      const d = JSON.parse(JSON.stringify(r.data)), key = d.rig === "sfx4" ? "sfx4_layout" : "hex_layout";
+      d[key] = d[key] || {};
+      const ck = Object.assign({}, d[key].cockpit || {});
+      if (up) Object.assign(ck, { length: up.length, width: up.width, model: m });
+      d[key].cockpit = ck;
+      cfg = cfgFor(d);
+      $("#cadUpper").textContent = up ? `${Math.round(up.length)} × ${Math.round(up.width)} mm${m && m.extrusion ? ", aluminium profile" : ""}${m && m.screens ? ", with monitors" : ""}. ` +
+        "It sits where this rig's upper rig sits now; move it on the Rig page." : "Tick the parts that make up the upper rig.";
+    } else if (p.kind === "sfx4") {
       const stroke = Math.max(10, Math.min(500, +$("#cadStroke").value || 100));
       cfg = cfgFor({ rig: "sfx4", sfx4_layout: up ? { ...o.sfx4_layout, cockpit: up } : o.sfx4_layout, sfx4_config: { travel: stroke, center: stroke / 2, margin: Math.max(1, stroke * 0.05) } });
     } else cfg = cfgFor({ rig: "knauf6", hex_layout: { preset: "imported", legs: o.legs, ...(up ? { cockpit: up } : {}) } });
@@ -268,10 +326,16 @@
   function closeModal() { $("#cadModal").classList.add("hidden"); pending = null; }
   async function saveImport(use) {
     const name = $("#cadName").value.trim();
-    if (!name) return toast("Give the rig a name.", "warn");
+    if (!name && pending.p.kind !== "upper") return toast("Give the rig a name.", "warn");
     try {
-      await post("/api/cad/save", { id: pending.p.id, option: pending.option, name, stroke: +$("#cadStroke").value,
+      const only = pending.p.kind === "upper", target = $("#cadTarget").value;
+      await post("/api/cad/save", { id: pending.p.id, option: pending.option, name, stroke: +$("#cadStroke").value, target,
         upper_groups: $$("#cadParts input:checked").map(i => i.dataset.g) });
+      if (only) {
+        closeModal(); sel = target; await load();
+        if (typeof resetRigForms === "function") resetRigForms();
+        return toast(`The upper rig is on ${target} now.`, "ok");
+      }
       closeModal(); sel = name; await load();
       if (use) await useRig(name); else toast(`${name} saved to the Garage.`, "ok");
     } catch (e) { toast(e.message, "error", 7000); }

@@ -13,6 +13,7 @@ import os
 import sys
 
 from . import detect as D
+from . import upper as U
 from . import step as S
 
 NOT_READABLE = {
@@ -40,7 +41,10 @@ def parts_from_step(path):
             continue
         c, axes, half = S.world_box(o)
         cyl, _ = S.world_features(o) if o["leaf"] else ([], [])
-        out.append(D.Part(o["name"], o["product"], c, axes, half, o["depth"], o["leaf"], cyl, o["path"]))
+        part = D.Part(o["name"], o["product"], c, axes, half, o["depth"], o["leaf"], cyl, o["path"])
+        if o["leaf"]:
+            part.vtx = lambda o=o: S.world_vertices(o)      # measured only for parts that might be profile
+        out.append(part)
     return out, {"format": "STEP", "units": "mm" if st.scale == 1.0 else f"converted to mm (×{st.scale:g})",
                  "occurrences": len(out), "entities": len(st.raw)}
 
@@ -69,19 +73,36 @@ def parts_from_json(path):
     return out, {"format": "Vektor Fusion export", "units": "mm", "occurrences": len(out), "joints": len(data.get("joints", []))}
 
 
-def _parts_report(parts, det, options):
+def _parts_report(parts, det, options, kinds=None):
     """Sort the model's other parts (platform, upper rig, base) into groups the user can re-sort, and measure
     each group for every forward choice so the upper rig's size, placement and centre of mass can be worked
-    out from whichever groups end up ticked. Adds parts_at and upper to each option."""
-    kinds = D.classify(parts, det)
+    out from whichever groups end up ticked. Adds parts_at, model_at and upper to each option."""
+    kinds = kinds or D.classify(parts, det)
     groups = D.group_parts(parts, kinds)
     glist = [{"id": f"g{i}", "name": name[:60], "kind": kind, "parts": len(ps),
               "litres": round(sum(D._volume(p) for p in ps) / 1e6, 2)} for i, (name, kind, ps) in enumerate(groups)]
+    gid = {id(p): g["id"] for g, (_, _, ps) in zip(glist, groups) for p in ps}
+    up_parts = [p for g, (_, _, ps) in zip(glist, groups) if g["kind"] == "upper" for p in ps]
     for o in options:
-        to = D.option_frame(det, o["deg"])
+        to = o.pop("_to", None) or D.option_frame(det, o["deg"])
         o["parts_at"] = {g["id"]: D.measure(ps, to) for g, (_, _, ps) in zip(glist, groups)}
-        o["upper"] = D.upper_rig([o["parts_at"][g["id"]] for g in glist if g["kind"] == "upper"])
+        # every upper-rig part as something to draw, by group (display only)
+        o["model_at"], ext = {}, False
+        if up_parts:
+            items, ext = U.build(up_parts, to, det["up"])
+            for ids, it in items:
+                o["model_at"].setdefault(gid.get(ids[0], "g0"), []).append(it)
+        o["extrusion"] = ext
+        o["upper"] = D.upper_rig([o["parts_at"][g["id"]] for g in glist if g["kind"] == "upper"],
+                                 frame=[o["parts_at"][g["id"]] for g in glist if g["kind"] == "upper" and not _all_screens(o, g["id"])])
+    for g in glist:
+        g["screens"] = _all_screens(options[0], g["id"])
     options[0]["_groups"] = glist
+
+
+def _all_screens(o, g):
+    its = (o.get("model_at") or {}).get(g) or []
+    return bool(its) and all(it.get("g") == "screens" for it in its)
 
 
 def propose(path):
@@ -140,6 +161,18 @@ def propose(path):
         return {"ok": True, "kind": "sfx4", "subtype": "sfx4", "confidence": sfx["confidence"], "source": src, "summary": summary,
                 "forward_options": options, "stroke": sfx["stroke"], "evidence": sfx["evidence"], "warnings": sfx["warnings"],
                 "groups": options[0].pop("_groups")}
+    upd = U.detect_upper(parts)
+    if upd:
+        options = [{"deg": 0.0, "_to": U.upper_frame(upd, False)}, {"deg": 180.0, "_to": U.upper_frame(upd, True)}]
+        kinds = {id(p): "upper" for p in parts if p.leaf}
+        _parts_report(parts, upd, options, kinds)
+        up = options[0]["upper"] or {}
+        summary = {"type": "Upper rig only (" + ("aluminium profile" if upd["extrusion"] else "frame") + ")",
+                   "length_mm": up.get("length"), "width_mm": up.get("width")}
+        return {"ok": True, "kind": "upper", "subtype": upd["subtype"], "confidence": upd["confidence"], "source": src,
+                "summary": summary, "forward_options": options, "evidence": upd["evidence"],
+                "warnings": ["There's no motion platform in this model. Pick which rig it sits on; the rig's own legs or "
+                             "actuators stay as they are."], "groups": options[0].pop("_groups")}
     big = sorted({p.label() for p in parts if p.size > 100})[:12]
     return {"ok": False, "source": src,
             "error": "Vektor couldn't find six legs (rods with joints at both ends) or four upright actuators in this model. "

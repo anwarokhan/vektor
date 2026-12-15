@@ -15,7 +15,9 @@ import itertools
 import math
 import re
 
-JOINT_WORDS = re.compile(r"ball|joint|rod.?end|heim|spher|u.?joint|uni.?ball|rose", re.I)
+JOINT_WORDS = re.compile(r"ball|joint|rod.?end|heim|spher|u.?joint|uni.?ball|rose|cross|spider|universal|cardan|gimbal|trunnion", re.I)
+# parts that sit beside a joint centre rather than at it: the forks of a U-joint, brackets
+NOT_JOINT_WORDS = re.compile(r"yoke|clevis|fork|bracket|mount|plate|nut|bolt|screw|washer", re.I)
 ARM_WORDS = re.compile(r"arm|crank|lever|horn", re.I)
 DRIVE_WORDS = re.compile(r"motor|servo|gear|reducer|planetary|stepper", re.I)
 ACT_WORDS = re.compile(r"actuator|sfx|ball.?screw|linear|profile|extrusion|piston|cylinder", re.I)
@@ -41,6 +43,7 @@ class Part:
         self.axes = [unit(axes[i]) for i in order]          # longest first
         self.half = [half[i] for i in order]
         self.cyl = cyl or []
+        self.vtx = lambda: []                      # world vertices on demand (STEP import sets this)
         self.size = 2 * self.half[0]
 
     def sig(self):
@@ -180,6 +183,7 @@ def detect_hexapod(parts):
     if len(pts) < 12:
         return None
     hinted = {id(p[2]): p[1] for p in pts}
+    unhinted = {id(p[2]) for p in pts if p[2].hinted(NOT_JOINT_WORDS) and not p[1]}
     owner = {tuple(round(v, 3) for v in p[0]): p[2] for p in pts}
     up0 = up_axis(parts)
     axes = [up0] if up0 else [[1.0, 0, 0], [0, 1.0, 0], [0, 0, 1.0]]
@@ -207,8 +211,9 @@ def detect_hexapod(parts):
                 continue
             own = [owner.get(tuple(round(v, 3) for v in q)) for q in lo[1] + hi[1]]
             hint = sum(1 for o in own if o is not None and hinted.get(id(o)))
+            anti = sum(1 for o in own if o is not None and id(o) in unhinted)
             size_ok = sum(1 for o in own if o is not None and 25 <= o.size <= 120)
-            score = rise + 0.2 * L - 40 * spread + 25 * hint + 8 * size_ok
+            score = rise + 0.2 * L - 40 * spread + 25 * hint - 25 * anti + 8 * size_ok
             if best is None or score > best[0]:
                 best = (score, up, lo[1], hi[1], pairs, L, hint)
     if best is None:
@@ -225,6 +230,7 @@ def detect_hexapod(parts):
     for i, j in pairs:
         lo, hi = lows[i], ups[j]
         leg = {"lower": lo, "upper": hi, "rotary": False}
+        along = unit(sub(hi, lo))
         # the arm that ends at this lower joint
         arm = None
         for g in arms:
@@ -235,6 +241,8 @@ def detect_hexapod(parts):
                 near = min(norm(sub(e1, lo)), norm(sub(e2, lo)))
                 if near > max(25.0, 0.3 * p.size) or p.size > 0.95 * L or p.half[0] < 1.8 * p.half[1]:
                     continue
+                if abs(dot(p.axes[0], along)) > 0.8:
+                    continue                      # lined up with the leg: the actuator's own body, not a crank
                 score = 100 * p.hinted(ARM_WORDS) + p.size - 2 * near
                 if arm is None or score > arm[0]:
                     arm = (score, p)
@@ -311,9 +319,20 @@ def detect_sfx4(parts):
     if best is None:
         return None
     _, g, up = best
-    # the frame and seat sit above the actuators' middle; flip "up" if most other mass is below
-    others = [p for p in parts if p not in g and p.size > 200]
-    if others and sum(1 for p in others if dot(sub(p.c, g[0].c), up) < 0) > len(others) / 2:
+    # Which way is up along the actuators: CAD models are nearly always built upright in their own Y-up
+    # (SolidWorks, Fusion) or Z-up (Onshape, Inventor, FreeCAD) world, so start from that. Turn it over only if
+    # both most of the other parts and most of their volume sit below the actuators' middle (the frame and seat
+    # are above them); an X-up model goes by volume alone.
+    k = max(range(3), key=lambda i: abs(up[i]))
+    if k in (1, 2):
+        up = [0.0, 0.0, 0.0]
+        up[k] = 1.0
+    others = [p for p in parts if p not in g and p.size > 200 and p.leaf]
+    below = [p for p in others if dot(sub(p.c, g[0].c), up) < 0]
+    vol_below = sum(_volume(p) for p in below)
+    vol_all = sum(_volume(p) for p in others) or 1.0
+    by_count, by_vol = len(below) > len(others) / 2, vol_below > vol_all / 2
+    if others and ((k in (1, 2) and by_count and by_vol) or (k == 0 and by_vol)):
         up = scl(up, -1)
     floor = min(p.low(up) for p in parts)
     c = mean([p.c for p in g])
@@ -443,14 +462,17 @@ def classify(parts, det):
         acts = det["actuators"]
         moving = {id(p) for p in acts}
         a_low = min(p.low(up) for p in acts)
-        cut = a_low + 0.4 * acts[0].size              # anything mostly above this is carried by the actuators
+        a_high = max(_high(p, up) for p in acts)
+        cut = a_low + 0.15 * acts[0].size             # above the feet: carried by the actuators (bolted to their casings)
         x, y = _perp(up)
         for p in solid:
             if id(p) in moving:
                 kinds[id(p)] = "motion"
                 continue
             near = min(math.hypot(dot(sub(p.c, a.c), x), dot(sub(p.c, a.c), y)) for a in acts)
-            if near < 90 and p.size < 0.8 * acts[0].size:        # motor, rod end or clamp on an actuator
+            h = dot(p.c, up)
+            if near < 90 and p.size < 0.8 * acts[0].size and a_low - 20 <= h <= a_high - 15:
+                # motor, rod end or clamp on an actuator (a frame rail resting on its top belongs to the frame)
                 kinds[id(p)] = "motion"
             else:
                 kinds[id(p)] = "upper" if dot(p.c, up) > cut else "base"
@@ -463,7 +485,9 @@ def classify(parts, det):
     for p in solid:
         lo, hi = p.low(up), _high(p, up)
         far = max(max(abs(dot(sub(q, c), x)), abs(dot(sub(q, c), y))) for q in _box_corners(p))
-        if lo >= top_h + 25:
+        if lo >= top_h - 10 and lo <= top_h + 140 and hi - lo <= 60 and far <= 1.8 * reach and p.half[1] >= 0.5 * reach:
+            kinds[id(p)] = "platform"                 # the top plate the joints hang from
+        elif lo >= top_h + 25:
             kinds[id(p)] = "upper"
         elif abs(dot(p.c, up) - top_h) <= 60 and hi - lo <= 120:
             # flat parts at the top joints: the platform, unless they reach well past the joints (a cockpit rail)
@@ -519,14 +543,17 @@ def measure(group, to):
             "vol": round(vol / 1e6, 3), "c": [round(v, 1) for v in cen]}
 
 
-def upper_rig(measured):
+def upper_rig(measured, frame=None):
     """Cockpit size, placement and centre of mass from the measured upper-rig groups (Vektor frame: x left,
-    y up, z forward, origin on the floor under the platform centre). None if there are none."""
+    y up, z forward, origin on the floor under the platform centre). The size and placement come from `frame`
+    (the groups that aren't monitors and their stand) when given; the centre of mass from all of them.
+    None if there are none."""
     ms = [m for m in measured if m and m["vol"] > 0]
     if not ms:
         return None
-    lo = [min(m["lo"][i] for m in ms) for i in range(3)]
-    hi = [max(m["hi"][i] for m in ms) for i in range(3)]
+    fs = [m for m in (frame or []) if m and m["vol"] > 0] or ms
+    lo = [min(m["lo"][i] for m in fs) for i in range(3)]
+    hi = [max(m["hi"][i] for m in fs) for i in range(3)]
     vol = sum(m["vol"] for m in ms)
     com = [sum(m["vol"] * m["c"][i] for m in ms) / vol for i in range(3)]
     fwd, side = (lo[2] + hi[2]) / 2, (lo[0] + hi[0]) / 2

@@ -10,6 +10,7 @@ import time
 import uuid
 
 from . import detect as D
+from . import upper as U
 from ..platform import proc
 
 MAX_UPLOAD = 400 << 20
@@ -67,6 +68,17 @@ def import_bytes(home, name, stream, n):
     return proposal
 
 
+def with_model(upper, model):
+    """The cockpit placed and sized by the model's own frame (its reference point is the frame's middle and
+    bottom), with the centre of mass kept where it was measured."""
+    ref, size = model["ref"], model["size"]
+    com = [upper.get("side", 0) + upper.get("com_side", 0), upper.get("height", 0) + upper.get("com_height", 0),
+           upper.get("forward", 0) + upper.get("com_forward", 0)]
+    out = dict(upper, length=size["length"], width=size["width"], forward=ref[2], side=ref[0], height=round(max(0.0, ref[1]), 1))
+    out.update(com_forward=round(com[2] - ref[2], 1), com_side=round(com[0] - ref[0], 1), com_height=round(max(0.0, com[1] - out["height"]), 1))
+    return out
+
+
 def save(engine, body):
     """Turn a reviewed proposal into a saved rig (body: id, option, name, stroke, overwrite). Never activates it."""
     with _lock:
@@ -89,11 +101,25 @@ def save(engine, body):
     unknown = [g for g in ticked if g not in at]
     if unknown:
         raise ValueError("Some of the ticked parts aren't in this model. Import it again.")
-    upper = D.upper_rig([at[g] for g in ticked])
+    screens = {g["id"] for g in p.get("groups") or [] if g.get("screens")}
+    upper = D.upper_rig([at[g] for g in ticked], frame=[at[g] for g in ticked if g not in screens])
+    # the upper rig part by part, drawn in place of Vektor's generic one (display only)
+    items = [it for g in ticked for it in (o.get("model_at") or {}).get(g, [])]
+    model = U.assemble(items, o.get("extrusion"), rec["file"]) if items else None
+    if model and upper:
+        from ..core import upper_models
+        upper = with_model(upper, model)
+        upper.update(model=upper_models.save(engine.home, model), model_name=rec["file"][:80])
     meta = {"source": "cad", "file": rec["file"], "format": p["source"].get("format"), "imported": time.strftime("%Y-%m-%d %H:%M"),
             "confidence": p.get("confidence"), "summary": p.get("summary"), "evidence": p.get("evidence"),
             "warnings": p.get("warnings"), "forward_deg": o["deg"],
             "upper_groups": [g["name"] for g in p.get("groups") or [] if g["id"] in ticked]}
+    if p["kind"] == "upper":
+        if not upper:
+            raise ValueError("Tick at least one part of the upper rig.")
+        target = body.get("target") or engine.settings.get("rig_profile")
+        ck = {k: upper[k] for k in ("model", "model_name", "length", "width", "com_forward", "com_side", "com_height", "com_from") if k in upper}
+        return engine.do("rig_upper_model", {"target": target, "cockpit": ck}, wait=True, timeout=5)
     if p["kind"] == "knauf6":
         data = {"rig": "knauf6", "hex_layout": {"preset": "imported", "template": "custom", "legs": o["legs"],
                                                 "params": o["fit"], "cockpit": upper or body.get("cockpit") or {}}}

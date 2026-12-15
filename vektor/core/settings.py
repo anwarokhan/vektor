@@ -51,6 +51,7 @@ class Settings:
         self.path = os.path.join(self.folder, "settings.json")
         self.lock = threading.Lock()
         self.data = copy.deepcopy(DEFAULTS)
+        self.rev = 0                    # goes up on every change, so readers can tell when to recompute
         try:
             with open(self.path, encoding="utf-8") as f:
                 loaded = json.load(f)
@@ -70,6 +71,7 @@ class Settings:
             for k, v in values.items():
                 if k in DEFAULTS:
                     self.data[k] = v
+            self.rev += 1
             self._save()
 
     def snapshot(self):

@@ -66,6 +66,7 @@
       <div class="grid drive" id="dash">
         <div class="panel hero" data-w="platform">
           <div class="panel-h"><h3>Platform</h3><span class="hint" id="platHint">True scale</span></div>
+          <div class="guard-note hidden" id="guardNote" role="status"></div>
           <div class="rig3d vz-host"><canvas id="rigCanvas" aria-label="3D view of the rig. Drag to orbit, scroll to zoom, keys 1 to 4 change the view."></canvas></div>
           <div class="act-row" id="actRow"></div>
         </div>
@@ -175,10 +176,15 @@
             <div class="act-grid" id="actGrid"></div>
             <div class="field-row"><label for="actMirror">Mirror left and right</label><label class="switch"><input type="checkbox" id="actMirror"><span></span></label></div>
             <div class="spacing" id="actSpacing"></div>
+            <div class="form one">
+              <label>Foot swivel, degrees either way<input type="number" step="0.5" min="2" max="89" id="actFoot"></label>
+            </div>
+            <p class="note">The actuators are bolted to the frame, so their swivel feet tilt as far as the frame does. Vektor keeps pitch and roll together inside this, with a 5 % margin.</p>
             <div class="divider"></div>
             <div class="panel-h"><h3>Upper rig on the actuators</h3><span class="hint">mm · drawn and balanced, never sent</span></div>
             <div class="form" id="sfxFrameForm">
               <label>Frame length (front to back)<input type="number" step="5" data-k="length"></label>
+              <label>Frame width<input type="number" step="5" data-k="width"></label>
               <label>Frame centre ahead of the actuators' centre<input type="number" step="5" data-k="forward"></label>
               <label>Frame centre left of the actuators' centre<input type="number" step="5" data-k="side"></label>
             </div>
@@ -198,7 +204,7 @@
             <p class="note">Move all four actuators to the same known height by hand or with your homing routine, then set the reference. Arming needs both steps.</p>
           </div>
           <div class="panel hidden" id="hexPanel">
-            <div class="panel-h"><h3>Hexapod layout</h3><span class="hint">Used for the rig view</span></div>
+            <div class="panel-h"><h3>Hexapod layout</h3><span class="hint">Used for the rig view and its limits</span></div>
             <div class="field-row"><label>Layout</label><div class="seg small" id="hexPreset"><button data-v="cad">Standard rotary</button><button data-v="custom">Custom</button></div></div>
             <div id="hexCustom">
               <div class="field-row"><label>Start from</label><div class="inline"><select id="hexTemplate"></select><button class="ghost" id="hexDefaults" title="Put back this template's typical numbers, cockpit included">Load defaults</button></div></div>
@@ -209,6 +215,20 @@
               <p class="note">Each joint angle is how far either side of its pair's centre line the two joints sit, measured around the middle. A pair sits at the front, and the other two are 120° round from it.</p>
             </div>
             <div class="divider"></div>
+            <div class="panel-h"><h3>Joints and parts</h3><span class="hint">These limit motion</span></div>
+            <div class="form" id="hexPartsForm">
+              <label>Lower joints (motor end)<select data-k="lower_type"><option value="rod_end">Rod end</option><option value="ball">Ball joint</option><option value="ujoint">Universal joint</option></select></label>
+              <label>Lower joint swing, degrees either way<input type="number" step="0.5" min="2" max="89" data-k="lower_angle"></label>
+              <label>Upper joints (platform end)<select data-k="upper_type"><option value="rod_end">Rod end</option><option value="ball">Ball joint</option><option value="ujoint">Universal joint</option></select></label>
+              <label>Upper joint swing, degrees either way<input type="number" step="0.5" min="2" max="89" data-k="upper_angle"></label>
+              <label id="hexLegD">Rod diameter, mm<input type="number" step="1" min="2" max="200" data-k="leg_d"></label>
+              <label id="hexArmW">Crank arm width, mm<input type="number" step="1" min="2" max="200" data-k="arm_w"></label>
+              <label id="hexStroke">Actuator stroke, mm<input type="number" step="5" min="5" max="2000" data-k="stroke"></label>
+              <label>Clearance between parts, mm<input type="number" step="1" min="0" max="100" data-k="clearance"></label>
+            </div>
+            <p class="note">Motion is held back before any joint swings past its range, a crank turns too far, an actuator runs out of stroke or two parts get closer than the clearance. For a rod end, use the misalignment angle from its datasheet (usually 12–16°, 25–30° for high-misalignment ones). Joints are taken to be fitted square to their rod at neutral.</p>
+            <p class="note" id="hexEnvNote"></p>
+            <div class="divider"></div>
             <div class="panel-h"><h3>Cockpit on the platform</h3><span class="hint">mm</span></div>
             <div class="form" id="cockpitForm">
               <label>Cockpit length (front to back)<input type="number" step="5" data-k="length"></label>
@@ -217,7 +237,7 @@
               <label>Cockpit centre left of hexapod centre<input type="number" step="5" data-k="side"></label>
             </div>
             <div class="upper" id="hexUpper"></div>
-            <p class="note" id="hexNote">The stock 6DOF firmware keeps its own geometry. This layout only changes what Vektor draws, so set it to match how your rig is built.</p>
+            <p class="note" id="hexNote">The stock 6DOF firmware keeps its own geometry. Vektor uses this layout to draw the rig and to keep its parts inside their limits, so set it to match how your rig is built.</p>
             <div class="inline gap"><span class="note" id="hexErr"></span><button class="btn small" id="hexApply">Apply layout</button></div>
           </div>
           <div class="panel hidden" id="knaufPanel">
@@ -343,9 +363,10 @@
           <p class="note" id="cadUpper"></p>
         </div>
         <div class="field-row"><label>Which way is forward?</label><div class="seg small" id="cadForward"></div></div>
+        <div class="field-row hidden" id="cadTargetRow"><label for="cadTarget">Put it on</label><select id="cadTarget"></select></div>
         <div class="field-row hidden" id="cadStrokeRow"><label for="cadStroke">Actuator stroke, mm</label><input type="number" id="cadStroke" min="10" max="500" step="1"></div>
-        <div class="field-row"><label for="cadName">Name</label><input type="text" id="cadName" maxlength="40"></div>
-        <p class="note">Saving adds the rig to your Garage. It isn't used until you pick it. An SFX4 rig starts uncalibrated: confirm its numbers on the Rig page before arming.</p>
+        <div class="field-row" id="cadNameRow"><label for="cadName">Name</label><input type="text" id="cadName" maxlength="40"></div>
+        <p class="note" id="cadSaveNote">Saving adds the rig to your Garage. It isn't used until you pick it. An SFX4 rig starts uncalibrated: confirm its numbers on the Rig page before arming.</p>
       </div>
     </div>
     <div class="inline modal-actions"><button class="ghost" id="cadCancel">Cancel</button><button class="ghost" id="cadSave">Save to Garage</button><button class="btn small" id="cadSaveUse">Save and use</button></div>

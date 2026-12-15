@@ -23,6 +23,7 @@ from .session_stats import SessionStats
 from .profiles import GAMES, PRESETS, ProfileStore, apply_preset, default_profile, validate_profile
 from .safety import Safety
 from .settings import Settings
+from . import envelope as ENV
 from . import rigs_config as RC
 from .telemetry import AXES
 
@@ -76,6 +77,9 @@ class Engine:
         self._replay_profile = None
         self._settle_since = None
         self.last_view = 0.0
+        self.envelope, self._env_key = None, None
+        self.guard = {"active": False, "kept": 1.0, "why": "", "since": None}
+        self._guard_note_t = -1e9
 
     # ---------- public (any thread)
     def start(self):
@@ -279,6 +283,7 @@ class Engine:
         if self.fresh:
             target = {a: (v if a in self.rig.axes else 0.0) for a, v in self.pose.items()}
         out, action = self.safety.step(target, self.fresh, now, dt, s)
+        out = self._guard(out, now)
         self.out = out
         if action == "stop":
             # keep streaming neutral until the actuators have actually arrived (the controller
@@ -322,6 +327,31 @@ class Engine:
         if now - self._publish_t >= (1 / 30.0 if watched else 0.5):
             self._publish_t = now
             self._publish(now, s)
+
+    def _guard(self, out, now):
+        """Physical envelope guard (envelope.py): keep every joint, crank, stroke and clearance inside its range by
+        pulling a pose that would break one back towards neutral, before anything is sent or drawn."""
+        key = (self.settings.rev, getattr(self.rig, "kind", ""))
+        if key != self._env_key:
+            self._env_key = key
+            self.envelope = ENV.for_rig(self.settings.snapshot())
+        if self.envelope is None:
+            return out
+        try:
+            res, kept, why = ENV.limit(self.envelope, out)
+        except (ValueError, ZeroDivisionError, OverflowError):
+            return {a: 0.0 for a in out}            # never send a pose the guard couldn't judge
+        g = self.guard
+        if kept < 0.999:
+            if not g["active"]:
+                g["since"] = now
+                if now - self._guard_note_t > 10.0 and self.safety.state != "off":
+                    self._guard_note_t = now
+                    self.event("warn", "Motion held back at the rig's physical limits: " + ENV.describe(why))
+            g.update(active=True, kept=round(kept, 3), why=ENV.describe(why))
+        elif g["active"]:
+            g.update(active=False, kept=1.0, why="", since=None)
+        return res
 
     def _lost_rig(self, why):
         self.event("error", f"Lost the rig connection: {why}")
@@ -382,6 +412,10 @@ class Engine:
         if kind == "arm":
             if self.safety.state != "off":
                 return None
+            env = ENV.for_rig(self.settings.snapshot())
+            if env is not None and env.neutral is not None:
+                raise ValueError("This rig is outside its own physical limits at neutral: " + ENV.describe(env.neutral) +
+                                 " Check the joints and part sizes on the Rig page.")
             self.cue.reset()
             self.rig.arm()
             self.safety.arm_started()
@@ -498,15 +532,32 @@ class Engine:
             self.sources.set_wrc_layout(fmt)
             return {"info": info, "backup": backup}
         if kind == "sfx4_layout":
+            self._refuse_while_armed("changing the actuator layout")   # the feet's swivel limits motion
             lay = RC.clean_sfx4_layout(v)
             self.settings.update(sfx4_layout=lay)
             return {"layout": lay, "spacing": RC.sfx4_spacing(lay)}
         if kind == "hex_layout":
+            self._refuse_while_armed("changing the hexapod layout")    # its joints and parts limit motion
+            cur = self.settings.get("hex_layout") or {}
+            v = dict(v or {})
+            if v.get("preset") == "imported" and not v.get("legs"):
+                v["legs"] = cur.get("legs")                 # the Rig page doesn't carry an imported model's legs
+            if "parts" not in v:
+                v["parts"] = cur.get("parts")
+            ck_cur = cur.get("cockpit") or {}
+            if isinstance(v.get("cockpit"), dict) and "model" not in v["cockpit"] and ck_cur.get("model"):
+                v["cockpit"] = dict(v["cockpit"], model=ck_cur["model"], model_name=ck_cur.get("model_name", ""))
             lay = RC.clean_hex_layout(v)
             if lay["preset"] == "custom":
                 RC.hex_legs(lay["params"])          # raises if the rods can't reach
             self.settings.update(hex_layout=lay)
-            return lay
+            out = dict(lay)
+            try:                                    # what each axis can reach alone with these parts (about 50 ms)
+                from . import tailor
+                out["reach_text"] = tailor.summary(tailor.hex_budget(dict(self.settings.snapshot(), rig="knauf6")))["text"]
+            except (ValueError, KeyError, TypeError, OSError, ZeroDivisionError):
+                out["reach_text"] = ""
+            return out
         if kind == "rig_profile_save":
             name = RC.safe_name((v or {}).get("name"))
             if self.rig_profiles.exists(name) and not (v or {}).get("overwrite") and name != self.settings.get("rig_profile"):
@@ -562,6 +613,30 @@ class Engine:
                 base["sfx4_config"] = c
             base["knauf6"] = d.get("knauf6") or {}
             self.rig_profiles.save(name, base, dict(v.get("meta") or {}, source="cad"))
+            return self._rig_profiles_info()
+        if kind == "rig_upper_model":
+            # put an upper rig imported on its own onto a saved rig: its model, size and centre of mass; where the
+            # upper rig sits on the platform stays as it was
+            v = v or {}
+            name = RC.safe_name(v.get("target"))
+            data = self.rig_profiles.get(name)
+            key = "sfx4_layout" if data.get("rig") == "sfx4" else "hex_layout"
+            current = name == self.settings.get("rig_profile")
+            if current:
+                self._refuse_while_armed("changing the upper rig")
+            lay = dict(data.get(key) or {})
+            ck = dict(lay.get("cockpit") or {})
+            for k in ("model", "model_name", "length", "width", "com_forward", "com_side", "com_height", "com_from"):
+                if k in (v.get("cockpit") or {}):
+                    ck[k] = v["cockpit"][k]
+            if ck.get("mount") == "model":
+                ck["mount"] = "manual"
+            lay["cockpit"] = ck
+            lay = RC.clean_sfx4_layout(lay) if key == "sfx4_layout" else RC.clean_hex_layout(lay)
+            data[key] = lay
+            self.rig_profiles.save(name, data, self.rig_profiles.meta(name))
+            if current:
+                self.settings.update(**{key: lay})
             return self._rig_profiles_info()
         if kind == "rig_profile_delete":
             self.rig_profiles.delete(v)
@@ -680,6 +755,7 @@ class Engine:
             "target": {a: (round(max(-1.0, min(1.0, self.pose.get(a, 0.0) * float(s.get("intensity", 0.6)))), 4)
                            if self.fresh and a in self.rig.axes else 0.0) for a in AXES},
             "safety": {"state": self.safety.state, "ramp": round(self.safety.k, 3), "reason": self.safety.reason},
+            "guard": {"active": self.guard["active"], "kept": self.guard["kept"], "why": self.guard["why"]},
             "rig": self.rig.status(),
             "preview": self.rig.preview(self.out),
             "sources": self.sources.status(now),

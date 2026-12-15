@@ -105,7 +105,7 @@ class SixDofReach(unittest.TestCase):
             self.assertTrue(T._corners_ok(b, lim), s["id"])
             for _ in range(60):          # anything inside the box, not just the corners
                 frac = {a: rnd.uniform(-1, 1) * lim[a] for a in AXES}
-                self.assertTrue(T.reachable(b["legs"], b["pivot"], b["use"], frac), (s["id"], frac))
+                self.assertTrue(T.reachable(b["env"], frac), (s["id"], frac))
 
     def test_built_in_cad_geometry(self):
         self.check(base_rig("knauf6"))
@@ -127,29 +127,26 @@ class SixDofReach(unittest.TestCase):
         self.check(base_rig("knauf6", hex_layout={"preset": "imported", "legs": legs}))
 
     def test_crank_solution_really_reaches(self):
-        legs, pivot, _ = T.hex_geometry(base_rig("knauf6"))
-        for L in legs:
-            T_ = T._add(L["up"], [5, -8, 12])
-            self.assertTrue(T.crank_ok(L, T_))
-            c0 = T._add(L["pv"], T._scl(L["ax"], L["off"]))
-            d = T._sub(T_, c0)
-            A, B, Z = T._dot(d, L["e1"]), T._dot(d, L["e2"]), T._dot(d, L["ax"])
-            rho = math.hypot(A, B)
-            K = (A * A + B * B + Z * Z + L["arm"] ** 2 - L["rod"] ** 2) / (2 * L["arm"])
-            th = math.atan2(B, A) + math.acos(K / rho)
-            foot = T._add(c0, T._add(T._scl(L["e1"], L["arm"] * math.cos(th)), T._scl(L["e2"], L["arm"] * math.sin(th))))
-            self.assertAlmostEqual(T._len(T._sub(T_, foot)), L["rod"], places=6)
+        from vektor.core import envelope as E
+        env = E.for_rig(base_rig("knauf6"))
+        for L in env.legs:
+            T_ = E.add(L.up, [5, -8, 12])
+            theta, foot, swing, stretch = L.crank(T_)
+            self.assertLess(stretch, 1.0)
+            self.assertAlmostEqual(E.norm_len(E.sub(T_, foot)), L.rod, places=6)
+            self.assertAlmostEqual(E.norm_len(E.sub(foot, L.c0)), L.arm, places=6)
 
     def test_out_of_reach_pose_is_refused(self):
-        b = T.hex_budget(base_rig("knauf6", knauf6={"use": {"heave": 7.0}}))
-        self.assertFalse(T.reachable(b["legs"], b["pivot"], {a: 30.0 for a in AXES}, {"pitch": 1, "roll": 1, "heave": 1}))
+        b = T.hex_budget(base_rig("knauf6", knauf6={"use": {a: 30.0 for a in AXES}}))
+        self.assertFalse(T.reachable(b["env"], {"pitch": 1, "roll": 1, "heave": 1}))
 
-    def test_linear_legs_keep_the_style_limits(self):
+    def test_linear_legs_are_limited_by_their_stroke(self):
         lay = {"preset": "custom", "template": "custom", "params": dict(RC.HEX_PARAMS, type="linear", rod_length=600, pivot_height=80)}
-        rig = base_rig("knauf6", hex_layout=lay)
-        prof, rep = T.tailored("ac", "balanced", rig)
-        self.assertIn("stroke isn't known", rep["note"])
-        self.assertEqual({prof["axes"][a]["limit"] for a in AXES}, {1.0})
+        long_ = T.tailored("ac", "balanced", base_rig("knauf6", hex_layout=dict(lay, parts={"stroke": 400})))
+        short = T.tailored("ac", "balanced", base_rig("knauf6", hex_layout=dict(lay, parts={"stroke": 60})))
+        self.assertIn("stroke", short[1]["note"])
+        self.assertTrue(short[1]["ok"])
+        self.assertLess(sum(short[0]["axes"][a]["limit"] for a in AXES), sum(long_[0]["axes"][a]["limit"] for a in AXES))
 
 
 class Isolated(unittest.TestCase):

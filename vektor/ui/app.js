@@ -235,6 +235,12 @@ function updateChrome() {
     stop.title = busy ? "Stop now (Esc)" : "Nothing is moving or playing. STOP still works any time (Esc).";
   }
   intensityTop.value(Math.round(s.settings.intensity * 100));
+  const g = s.guard, gn = $("#guardNote");
+  if (gn) {
+    const on = !!(g && g.active);
+    gn.classList.toggle("hidden", !on);
+    if (on) { gn.replaceChildren(el("b", {}, "Held at the rig's physical limit"), ` (${Math.round(g.kept * 100)} % of the move kept). ${g.why}`); }
+  }
 
   const chip = $("#gameChip");
   const shown = s.game || (s.selected !== "auto" ? s.selected : null);
@@ -901,7 +907,9 @@ function buildRig() {
     if (bad.length) return formError(bad, "Fill in all four cockpit sizes, in mm.");
     const asked = readCockpit();
     try {
-      const lay = await act("hex_layout", { preset: hexPreset, template: hexTemplate, params: readHexParams(), cockpit: { ...asked, ...Upper.read($("#hexUpper")) } });
+      const lay = await act("hex_layout", { preset: hexPreset, template: hexTemplate, params: readHexParams(), parts: readHexParts(), cockpit: { ...asked, ...Upper.read($("#hexUpper")) } });
+      fillHexParts(lay.parts);
+      $("#hexEnvNote").textContent = lay.reach_text || "";
       $("#hexErr").textContent = "";
       const changed = Object.keys(asked).filter(k => Math.abs(asked[k] - lay.cockpit[k]) > 1e-6 && !(lay.cockpit.mount === "com" && (k === "forward" || k === "side")));
       $$("#cockpitForm input").forEach(i => i.value = lay.cockpit[i.dataset.k]);
@@ -1005,8 +1013,16 @@ const Upper = {
     box.append(el("div", { class: "field-row" }, el("label", {}, "Place the upper rig"), seg),
       el("div", { class: "form com-form" }, field("com_forward", "Centre of mass ahead of the upper rig's centre"),
         field("com_side", "Centre of mass left of its centre"), field("com_height", "Centre of mass above the bottom of its frame")),
-      el("p", { class: "note balance", "data-role": "balance" }));
-    box._st = { mount: "manual", model: false, posForm, kind };
+      el("p", { class: "note balance", "data-role": "balance" }),
+      el("div", { class: "field-row hidden", "data-role": "mrow" }, el("label", {}, "Upper rig drawn from"),
+        el("div", { class: "inline" }, el("span", { class: "note", "data-role": "mname" }),
+          el("button", { class: "ghost", "data-role": "mdrop", title: "Draw Vektor's standard upper rig instead, sized by the numbers above" }, "Use the standard one"))));
+    box._st = { mount: "manual", model: false, posForm, kind, mref: null, mname: "" };
+    box.querySelector("[data-role=mdrop]").onclick = () => {
+      box._st.mref = null; Upper.sync(box);
+      toast("Press Apply layout to keep it. The imported model stays in your Garage's other rigs that use it.", "info", 6000);
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+    };
     seg.querySelectorAll("button").forEach(b => b.onclick = () => { box._st.mount = b.dataset.v; Upper.sync(box); });
     box.querySelectorAll(".com-form input").forEach(i => i.oninput = () => Upper.sync(box));
     posForm.querySelectorAll('input[data-k="forward"], input[data-k="side"]').forEach(i => i.addEventListener("input", () => {
@@ -1018,16 +1034,19 @@ const Upper = {
     ck = ck || {};
     box._st.model = ck.mount === "model" || ck.com_from === "model";
     box._st.mount = ck.mount || "manual";
+    box._st.mref = ck.model || null; box._st.mname = ck.model_name || "";
     box.querySelectorAll(".com-form input").forEach(i => i.value = ck[i.dataset.k] ?? "");
     Upper.sync(box);
   },
   read(box) {
-    const out = { mount: box._st.mount };
+    const out = { mount: box._st.mount, model: box._st.mref };
     box.querySelectorAll(".com-form input").forEach(i => { const v = parseFloat(i.value); out[i.dataset.k] = isFinite(v) ? v : null; });
     return out;
   },
   sync(box) {
     const st = box._st, c = Upper.read(box), pf = st.posForm;
+    box.querySelector("[data-role=mrow]").classList.toggle("hidden", !st.mref);
+    box.querySelector("[data-role=mname]").textContent = st.mref ? (st.mname || "an imported model") : "";
     const mb = box.querySelector('[data-v="model"]');
     mb.classList.toggle("hidden", !st.model);
     if (st.mount === "model" && !st.model) st.mount = "manual";
@@ -1069,6 +1088,8 @@ function readLayout() {
   for (const [k] of ACTS) positions[k] = [0, 1].map(i => +$(`#actGrid input[data-k="${k}"][data-i="${i}"]`).value);
   const L = S.sfx4_layout || {};
   const out = { positions, mirror: $("#actMirror").checked, mount_height: L.mount_height, casing_length: L.casing_length, motor_on_top: L.motor_on_top };
+  const foot = parseFloat($("#actFoot").value);
+  if (isFinite(foot)) out.foot_angle = foot;
   const fr = {};
   $$("#sfxFrameForm input").forEach(i => { const v = parseFloat(i.value); if (isFinite(v)) fr[i.dataset.k] = v; });
   const up = $("#sfxUpper")._st ? Upper.read($("#sfxUpper")) : null;
@@ -1111,6 +1132,24 @@ function hexProblem(p) {
     return "The crank arms cross over each other. Spread the pair further apart or use shorter arms.";
   return "";
 }
+function readHexParts() {
+  const f = k => $(`#hexPartsForm [data-k="${k}"]`), num = k => { const v = parseFloat(f(k).value); return isFinite(v) ? v : undefined; };
+  const out = { lower: { type: f("lower_type").value, angle: num("lower_angle") }, upper: { type: f("upper_type").value, angle: num("upper_angle") } };
+  for (const k of ["leg_d", "arm_w", "stroke", "clearance"]) if (num(k) !== undefined) out[k] = num(k);
+  return out;
+}
+function fillHexParts(p) {
+  if (!p) return;
+  const f = k => $(`#hexPartsForm [data-k="${k}"]`);
+  f("lower_type").value = p.lower.type; f("lower_angle").value = p.lower.angle;
+  f("upper_type").value = p.upper.type; f("upper_angle").value = p.upper.angle;
+  for (const k of ["leg_d", "arm_w", "stroke", "clearance"]) f(k).value = p[k];
+}
+function hexIsLinear() {
+  if (hexPreset === "custom") return hexType === "linear";
+  if (hexPreset === "imported") return !((S.hex_layout || {}).legs || []).every(L => L.rotary);
+  return false;
+}
 function readHexParams() {
   const p = { type: hexType, arm_dir: hexArmDir };
   for (const [k] of HEX_FIELDS) p[k] = hexSl[k].v;
@@ -1131,6 +1170,10 @@ function showHexPreset() {
   $("#hexArmRow").classList.toggle("hidden", !rotary);
   for (const [k, , , , , , only] of HEX_FIELDS) hexRows[k].row.classList.toggle("hidden", only === "rotary" && !rotary);
   hexRows.rod_length.lab.textContent = rotary ? "Rod length" : "Leg length at mid stroke";
+  const lin = hexIsLinear();
+  $("#hexStroke").classList.toggle("hidden", !lin);
+  $("#hexArmW").classList.toggle("hidden", lin);
+  $("#hexLegD").firstChild.textContent = lin ? "Actuator diameter, mm" : "Rod diameter, mm";
   hexRows.pivot_height.lab.textContent = rotary ? "Motor shaft height" : "Base joint height";
   $("#hexTemplate").value = hexTemplate;
   if (hexTemplate !== "custom") lastTemplate = hexTemplate;
@@ -1176,6 +1219,7 @@ function renderRig() {
       const L = S.sfx4_layout;
       for (const [k] of ACTS) [0, 1].forEach(i => $(`#actGrid input[data-k="${k}"][data-i="${i}"]`).value = L.positions[k][i]);
       $("#actMirror").checked = !!L.mirror;
+      $("#actFoot").value = L.foot_angle ?? 15;
       const span = (L.positions.fl[1] + L.positions.fr[1]) / 2 - (L.positions.rl[1] + L.positions.rr[1]) / 2;
       const ck = L.cockpit || { length: Math.round(Math.abs(span) + 470), forward: 95, side: 0 };
       $$("#sfxFrameForm input").forEach(i => i.value = ck[i.dataset.k] ?? "");
@@ -1196,6 +1240,7 @@ function renderRig() {
       const ck = S.hex_layout.cockpit || {};
       $$("#cockpitForm input").forEach(i => i.value = ck[i.dataset.k] ?? "");
       Upper.fill($("#hexUpper"), ck);
+      fillHexParts(S.hex_layout.parts);
       showHexPreset();
     }
     $("#knaufLine").textContent = "Firmware maps 0–4094 to ±8 / ±8 / ±7 cm and ±30°.";

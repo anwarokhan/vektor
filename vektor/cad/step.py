@@ -37,7 +37,42 @@ def _name(s):
     # \X\hh and \X2\hhhh..\X0\ encodings
     s = re.sub(r"\\X\\([0-9A-Fa-f]{2})", lambda m: chr(int(m.group(1), 16)), s)
     s = re.sub(r"\\X2\\((?:[0-9A-Fa-f]{4})+)\\X0\\", lambda m: "".join(chr(int(m.group(1)[i:i + 4], 16)) for i in range(0, len(m.group(1)), 4)), s)
-    return s.strip()
+    return _fix_codepage(s.strip())
+
+
+def _fix_codepage(s):
+    """Some CAD programs write names in the PC's own code page (Chinese GBK, Cyrillic 1251, Japanese Shift-JIS)
+    instead of STEP's escapes, so they arrive as accented gibberish. Real Western names are mostly plain ASCII
+    with the odd accent; when most letters aren't, try the common code pages and keep one that reads as one
+    script."""
+    hi = [c for c in s if 127 < ord(c) < 256]
+    if not hi or any(ord(c) > 255 for c in s):
+        return s
+    letters = [c for c in s if c.isalpha()]
+    if len(hi) < 0.4 * max(1, len(letters)):
+        return s
+    try:
+        raw = s.encode("latin-1")
+    except UnicodeEncodeError:
+        return s
+    best = None
+    for cp, block in (("utf-8", None), ("gbk", (0x4E00, 0x9FFF)), ("cp1251", (0x0400, 0x04FF)), ("shift_jis", (0x3040, 0x9FFF))):
+        try:
+            t = raw.decode(cp)
+        except UnicodeDecodeError:
+            continue
+        wide = [c for c in t if ord(c) > 127]
+        if not wide:
+            continue
+        good = sum(1 for c in wide if (block is None and c.isalpha()) or (block and block[0] <= ord(c) <= block[1])
+                   or c in "\u3000\uff08\uff09\uff0c\u3001\u2014\u00b7\uff1a")
+        score = good / len(wide)
+        if cp == "gbk":       # everyday Chinese sits in GB2312's first level (lead bytes B0-D7); Cyrillic read as GBK doesn't
+            common = sum(1 for c in wide if 0xB0 <= c.encode("gbk")[0] <= 0xD7)
+            score *= 0.5 + 0.5 * common / len(wide)
+        if score > 0.9 and (best is None or score > best[0]):
+            best = (score, t)
+    return best[1] if best else s
 
 
 def _mat_mul(A, B):
@@ -193,6 +228,14 @@ class Step:
             if child_rep == rep2 and child_rep != rep1:
                 a1, a2 = a2, a1
             nauo[n]["M"] = _mat_mul(a2, _inverse(a1))
+        # SolidWorks names every occurrence NAUO<n>: call it after its part instead, numbered like Fusion does
+        count = {}
+        for k in sorted(nauo):
+            n = nauo[k]
+            if not n["name"] or re.fullmatch(r"NAUO\d+", n["name"]):
+                base = pd_name.get(n["child"], "") or "Part"
+                count[base] = count.get(base, 0) + 1
+                n["name"] = f"{base}:{count[base]}"
         children = {}
         for k, n in nauo.items():
             children.setdefault(n["parent"], []).append(k)
@@ -226,7 +269,7 @@ class Step:
                     self._srr.setdefault(r[1], set()).add(r[0])
         reps = {rep} | self._srr.get(rep, set())
         lo, hi = [math.inf] * 3, [-math.inf] * 3
-        cyl, sph = [], []
+        cyl, sph, arcs, vtx, vseen = [], [], [], [], set()
         seen, stack, n = set(), list(reps), 0
         while stack:
             k = stack.pop()
@@ -243,17 +286,31 @@ class Step:
                     if p[i] > hi[i]:
                         hi[i] = p[i]
                 continue
-            if t in ("CIRCLE", "ELLIPSE"):            # the round edge's extent, not just its one vertex
+            if t == "EDGE_CURVE":                     # a round edge's extent, not just its end points (added below)
                 r = self.refs(k)
-                nums = [float(x) * self.scale for x in re.findall(_NUM, self.raw[k].split("#" + str(r[0]))[-1])] if r else []
-                if r and nums:
-                    P = self.placement(r[0])
-                    a, b = nums[0], (nums[1] if t == "ELLIPSE" and len(nums) > 1 else nums[0])
-                    for u, v in ((a, 0), (-a, 0), (0, b), (0, -b)):
-                        q = [P[i][3] + P[i][0] * u + P[i][1] * v for i in range(3)]
-                        n += 1
-                        for i in range(3):
-                            lo[i], hi[i] = min(lo[i], q[i]), max(hi[i], q[i])
+                if len(r) >= 3:
+                    g = r[2]
+                    if self.type.get(g) in ("SURFACE_CURVE", "SEAM_CURVE") and self.refs(g):
+                        g = self.refs(g)[0]
+                    if self.type.get(g) in ("CIRCLE", "ELLIPSE"):
+                        rc = self.refs(g)
+                        nums = [float(x) * self.scale for x in re.findall(_NUM, self.raw[g].split("#" + str(rc[0]))[-1])] if rc else []
+                        if rc and nums:
+                            a = nums[0]
+                            b = nums[1] if self.type[g] == "ELLIPSE" and len(nums) > 1 else a
+                            same = not re.search(r",\s*\.F\.\s*\)\s*;?\s*$", self.raw[k])
+                            arcs.append((rc[0], a, b, r[0], r[1], same))
+                    elif g not in seen:
+                        stack.append(r[2])            # splines: their control points bound them
+                for v in r[:2]:                       # the edge's end points: the part's true corners
+                    if v not in vseen and len(vtx) < 6000:
+                        vseen.add(v)
+                        vr = self.refs(v)
+                        if vr and self.type.get(vr[0]) == "CARTESIAN_POINT":
+                            vtx.append(self.point(vr[0]))
+                stack.extend(r[:2])
+                continue
+            if t in ("CIRCLE", "ELLIPSE"):
                 continue
             if t in ("CYLINDRICAL_SURFACE", "SPHERICAL_SURFACE", "TOROIDAL_SURFACE"):
                 r = self.refs(k)
@@ -268,7 +325,32 @@ class Step:
             stack.extend(self.refs(k))
         if n == 0:
             return None
-        return {"lo": lo, "hi": hi, "points": n, "cyl": cyl[:200], "sph": sph[:60]}
+        # Round edges reach past their end points: add the furthest points of each arc that lie on the arc itself
+        # (the edge runs counter-clockwise round the curve from start to end, or the other way if not same sense)
+        for pk, a, b, v1, v2, same in arcs:
+            P = self.placement(pk)
+            c, ex, ey = [P[i][3] for i in range(3)], [P[i][0] for i in range(3)], [P[i][1] for i in range(3)]
+
+            def ang(v):
+                p = self.point(self.refs(v)[0]) if self.refs(v) else c
+                d = [p[i] - c[i] for i in range(3)]
+                return math.atan2(sum(d[i] * ey[i] for i in range(3)) / (b or 1), sum(d[i] * ex[i] for i in range(3)) / (a or 1))
+            if v1 == v2:
+                start, span = 0.0, 2 * math.pi
+            else:
+                t1, t2 = ang(v1), ang(v2)
+                if not same:
+                    t1, t2 = t2, t1
+                start, span = t1, (t2 - t1) % (2 * math.pi)
+            for q_ang in (0.0, 0.5 * math.pi, math.pi, 1.5 * math.pi):
+                if (q_ang - start) % (2 * math.pi) > span + 1e-9:
+                    continue
+                u, v = a * math.cos(q_ang), b * math.sin(q_ang)
+                q = [c[i] + ex[i] * u + ey[i] * v for i in range(3)]
+                n += 1
+                for i in range(3):
+                    lo[i], hi[i] = min(lo[i], q[i]), max(hi[i], q[i])
+        return {"lo": lo, "hi": hi, "points": n, "cyl": cyl[:200], "sph": sph[:60], "vtx": vtx}
 
 
 def load(path):
@@ -325,6 +407,12 @@ def world_box(o):
     axes = [[M[0][i], M[1][i], M[2][i]] for i in range(3)]
     half = [(b - a) / 2 for a, b in zip(s["lo"], s["hi"])]
     return c, axes, half
+
+
+def world_vertices(o):
+    """The part's edge end points in world space (mm), for measuring its true cross-section."""
+    s, M = o.get("shape") or {}, o["M"]
+    return [_apply(M, p) for p in s.get("vtx", [])]
 
 
 def world_features(o):
