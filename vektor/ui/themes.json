@@ -1,0 +1,506 @@
+{
+ "version": 1,
+ "default": "vektor",
+ "themes": [
+  {
+   "id": "vektor",
+   "name": "Vektor",
+   "group": "Vektor",
+   "colors": {
+    "bg": "#070B14",
+    "bg2": "#0A1020",
+    "panel": "#0E1524",
+    "panel2": "#111A2C",
+    "line": "#1B2538",
+    "line2": "#26324A",
+    "text": "#E6ECF7",
+    "mut": "#93A0B8",
+    "dim": "#7D89A0",
+    "acc": "#22D3EE",
+    "acc2": "#A78BFA",
+    "accInk": "#04131A"
+   },
+   "state": {
+    "ok": "#34D399",
+    "warn": "#FBBF24",
+    "danger": "#F43F5E"
+   },
+   "stripe": "linear-gradient(90deg,#22D3EE,#7C3AED)"
+  },
+  {
+   "id": "black-orange",
+   "name": "Black Orange",
+   "group": "Precision",
+   "colors": {
+    "bg": "#0B0B0C",
+    "bg2": "#121214",
+    "panel": "#161618",
+    "panel2": "#1C1C1F",
+    "line": "#27272B",
+    "line2": "#34343A",
+    "text": "#F2EEE8",
+    "mut": "#ABA69E",
+    "dim": "#928D85",
+    "acc": "#FF872B",
+    "acc2": "#FFC266",
+    "accInk": "#1A0D00"
+   },
+   "state": {
+    "ok": "#34D399",
+    "warn": "#F4F25A",
+    "danger": "#F43F5E"
+   },
+   "stripe": "linear-gradient(90deg,#FF872B 0 64%,transparent 64% 66%,#FFC266 66%)"
+  },
+  {
+   "id": "martini",
+   "name": "Martini Racing",
+   "group": "Liveries",
+   "colors": {
+    "bg": "#070C18",
+    "bg2": "#0B1224",
+    "panel": "#0F1830",
+    "panel2": "#132042",
+    "line": "#1D2B50",
+    "line2": "#2A3B66",
+    "text": "#F1EEE6",
+    "mut": "#ADB6CB",
+    "dim": "#939DB6",
+    "acc": "#62C5F0",
+    "acc2": "#E9E3D4",
+    "accInk": "#04202E"
+   },
+   "state": {
+    "ok": "#34D399",
+    "warn": "#FBBF24",
+    "danger": "#F43F5E"
+   },
+   "stripe": "linear-gradient(90deg,#14275E 0 30%,#62C5F0 30% 58%,#14275E 58% 72%,#C8102E 72% 82%,#14275E 82%)"
+  },
+  {
+   "id": "marlboro",
+   "name": "Marlboro Racing",
+   "group": "Liveries",
+   "colors": {
+    "bg": "#0C0C0D",
+    "bg2": "#131315",
+    "panel": "#18181A",
+    "panel2": "#1F1F22",
+    "line": "#2A2A2E",
+    "line2": "#38383D",
+    "text": "#F6F3EC",
+    "mut": "#B5B0A6",
+    "dim": "#9A958C",
+    "acc": "#FFF8EC",
+    "acc2": "#F2553D",
+    "accInk": "#18181A"
+   },
+   "state": {
+    "ok": "#34D399",
+    "warn": "#FBBF24",
+    "danger": "#F43F5E"
+   },
+   "stripe": "repeating-linear-gradient(120deg,#F2553D 0 10px,#FFF8EC 10px 13px,transparent 13px 24px)"
+  },
+  {
+   "id": "gulf",
+   "name": "Gulf Coast",
+   "group": "Liveries",
+   "colors": {
+    "bg": "#0A1220",
+    "bg2": "#0E182B",
+    "panel": "#122036",
+    "panel2": "#162843",
+    "line": "#213453",
+    "line2": "#2D4468",
+    "text": "#EEF3F8",
+    "mut": "#AAB8CA",
+    "dim": "#8E9DB2",
+    "acc": "#8CCDEC",
+    "acc2": "#FF9345",
+    "accInk": "#06202E"
+   },
+   "state": {
+    "ok": "#34D399",
+    "warn": "#FFD84A",
+    "danger": "#F43F5E"
+   },
+   "stripe": "linear-gradient(90deg,#8CCDEC 0 62%,#FF9345 62% 86%,#8CCDEC 86%)"
+  },
+  {
+   "id": "brg",
+   "name": "British Racing Green",
+   "group": "Liveries",
+   "colors": {
+    "bg": "#06120D",
+    "bg2": "#0A1913",
+    "panel": "#0D2119",
+    "panel2": "#10281F",
+    "line": "#1A3A2D",
+    "line2": "#24503E",
+    "text": "#EDF3EC",
+    "mut": "#A6BBAE",
+    "dim": "#8AA395",
+    "acc": "#E9C578",
+    "acc2": "#89DAB7",
+    "accInk": "#201804"
+   },
+   "state": {
+    "ok": "#34D399",
+    "warn": "#FF7A45",
+    "danger": "#F43F5E"
+   },
+   "stripe": "linear-gradient(90deg,#E9C578 0 2px,transparent 2px 5px,#E9C578 5px 7px,transparent 7px)"
+  },
+  {
+   "id": "rosso",
+   "name": "Rosso Corsa",
+   "group": "Liveries",
+   "colors": {
+    "bg": "#0F0B0A",
+    "bg2": "#161110",
+    "panel": "#1C1514",
+    "panel2": "#231A18",
+    "line": "#322522",
+    "line2": "#43322E",
+    "text": "#F4EDE3",
+    "mut": "#BEB0A3",
+    "dim": "#A29486",
+    "acc": "#F1E6D2",
+    "acc2": "#D92B3A",
+    "accInk": "#1C1514"
+   },
+   "state": {
+    "ok": "#34D399",
+    "warn": "#FBBF24",
+    "danger": "#F43F5E"
+   },
+   "stripe": "linear-gradient(90deg,#D92B3A 0 78%,#F1E6D2 78% 81%,#D92B3A 81%)"
+  },
+  {
+   "id": "silver-arrow",
+   "name": "Silver Arrow",
+   "group": "Liveries",
+   "colors": {
+    "bg": "#0B0D10",
+    "bg2": "#111418",
+    "panel": "#161A20",
+    "panel2": "#1C2129",
+    "line": "#272D37",
+    "line2": "#343C49",
+    "text": "#EEF2F6",
+    "mut": "#ACB5C1",
+    "dim": "#9099A6",
+    "acc": "#35D9C7",
+    "acc2": "#D1DCE8",
+    "accInk": "#03201C"
+   },
+   "state": {
+    "ok": "#34D399",
+    "warn": "#FBBF24",
+    "danger": "#F43F5E"
+   },
+   "stripe": "linear-gradient(90deg,#D1DCE8,#7D8A99 60%,#35D9C7)"
+  },
+  {
+   "id": "midnight",
+   "name": "Midnight Endurance",
+   "group": "Liveries",
+   "colors": {
+    "bg": "#070A1C",
+    "bg2": "#0B1028",
+    "panel": "#0F1534",
+    "panel2": "#131B40",
+    "line": "#1E2852",
+    "line2": "#2A3768",
+    "text": "#EEF0FF",
+    "mut": "#AAB2D9",
+    "dim": "#8E96C2",
+    "acc": "#E8F350",
+    "acc2": "#739DFB",
+    "accInk": "#1B1E02"
+   },
+   "state": {
+    "ok": "#34D399",
+    "warn": "#FF9F43",
+    "danger": "#F43F5E"
+   },
+   "stripe": "linear-gradient(90deg,#E8F350 0 18%,#739DFB 18% 100%)"
+  },
+  {
+   "id": "rally-blue",
+   "name": "Rally Blue",
+   "group": "Liveries",
+   "colors": {
+    "bg": "#060D22",
+    "bg2": "#0A1530",
+    "panel": "#0E1B3D",
+    "panel2": "#12224A",
+    "line": "#1C2F63",
+    "line2": "#284080",
+    "text": "#EEF3FF",
+    "mut": "#ACBBE0",
+    "dim": "#8FA0CA",
+    "acc": "#FFD557",
+    "acc2": "#8DBAFF",
+    "accInk": "#2A1E00"
+   },
+   "state": {
+    "ok": "#34D399",
+    "warn": "#FF8A3D",
+    "danger": "#F43F5E"
+   },
+   "stripe": "linear-gradient(90deg,#FFD557 0 50%,#8DBAFF 50%)"
+  },
+  {
+   "id": "papaya",
+   "name": "Papaya",
+   "group": "Liveries",
+   "colors": {
+    "bg": "#070A12",
+    "bg2": "#0B1019",
+    "panel": "#0F1520",
+    "panel2": "#131A28",
+    "line": "#1E2736",
+    "line2": "#2A3548",
+    "text": "#F0F3F8",
+    "mut": "#AAB3C3",
+    "dim": "#8E98AA",
+    "acc": "#FF9E38",
+    "acc2": "#55CAF5",
+    "accInk": "#241200"
+   },
+   "state": {
+    "ok": "#34D399",
+    "warn": "#FFE14D",
+    "danger": "#F43F5E"
+   },
+   "stripe": "linear-gradient(90deg,#FF9E38 0 70%,#55CAF5 70%)"
+  },
+  {
+   "id": "black-gold",
+   "name": "Black Gold",
+   "group": "Precision",
+   "colors": {
+    "bg": "#090807",
+    "bg2": "#100E0C",
+    "panel": "#151210",
+    "panel2": "#1B1714",
+    "line": "#2A241E",
+    "line2": "#3A3128",
+    "text": "#F3ECDF",
+    "mut": "#BBAF9A",
+    "dim": "#A0937E",
+    "acc": "#E9C779",
+    "acc2": "#BF9058",
+    "accInk": "#221A08"
+   },
+   "state": {
+    "ok": "#34D399",
+    "warn": "#FF6A33",
+    "danger": "#F43F5E"
+   },
+   "stripe": "repeating-linear-gradient(90deg,rgba(233,199,121,.75) 0 1px,transparent 1px 7px)"
+  },
+  {
+   "id": "carbon",
+   "name": "Carbon",
+   "group": "Precision",
+   "colors": {
+    "bg": "#0B0C0E",
+    "bg2": "#111316",
+    "panel": "#16181C",
+    "panel2": "#1C1F24",
+    "line": "#272B31",
+    "line2": "#343940",
+    "text": "#EEF1F4",
+    "mut": "#ABB2BB",
+    "dim": "#8F96A0",
+    "acc": "#D9E0E7",
+    "acc2": "#93A5B7",
+    "accInk": "#121519"
+   },
+   "state": {
+    "ok": "#34D399",
+    "warn": "#FBBF24",
+    "danger": "#F43F5E"
+   },
+   "stripe": "repeating-linear-gradient(45deg,#2A2E34 0 3px,#1C1F24 3px 6px)"
+  },
+  {
+   "id": "arctic",
+   "name": "Arctic",
+   "group": "Precision",
+   "colors": {
+    "bg": "#0A0F14",
+    "bg2": "#0F161D",
+    "panel": "#141D26",
+    "panel2": "#19242F",
+    "line": "#24323F",
+    "line2": "#314353",
+    "text": "#F2F8FC",
+    "mut": "#B2C2D0",
+    "dim": "#95A7B6",
+    "acc": "#EDF9FF",
+    "acc2": "#81CBE8",
+    "accInk": "#0D2230"
+   },
+   "state": {
+    "ok": "#34D399",
+    "warn": "#FBBF24",
+    "danger": "#F43F5E"
+   },
+   "stripe": "linear-gradient(90deg,#EDF9FF,#81CBE8)"
+  },
+  {
+   "id": "amethyst",
+   "name": "Amethyst",
+   "group": "Mood",
+   "colors": {
+    "bg": "#0D0918",
+    "bg2": "#130E22",
+    "panel": "#18122B",
+    "panel2": "#1E1735",
+    "line": "#2C2248",
+    "line2": "#3A2F5E",
+    "text": "#F1ECFF",
+    "mut": "#B7ACD8",
+    "dim": "#9B90C0",
+    "acc": "#C3A5FF",
+    "acc2": "#8A9EFF",
+    "accInk": "#1A0D33"
+   },
+   "state": {
+    "ok": "#34D399",
+    "warn": "#FBBF24",
+    "danger": "#F43F5E"
+   },
+   "stripe": "linear-gradient(90deg,#C3A5FF,#8A9EFF)"
+  },
+  {
+   "id": "miami",
+   "name": "Miami Night",
+   "group": "Mood",
+   "colors": {
+    "bg": "#0E0918",
+    "bg2": "#140D22",
+    "panel": "#1A112C",
+    "panel2": "#211636",
+    "line": "#31204D",
+    "line2": "#432C66",
+    "text": "#FBEFFF",
+    "mut": "#C6B0D8",
+    "dim": "#A994BF",
+    "acc": "#FA87C7",
+    "acc2": "#50E4EB",
+    "accInk": "#2B0718"
+   },
+   "state": {
+    "ok": "#34D399",
+    "warn": "#FBBF24",
+    "danger": "#F43F5E"
+   },
+   "stripe": "linear-gradient(90deg,#FA87C7,#50E4EB)"
+  },
+  {
+   "id": "forest",
+   "name": "Forest Stage",
+   "group": "Mood",
+   "colors": {
+    "bg": "#08100B",
+    "bg2": "#0C1710",
+    "panel": "#101D15",
+    "panel2": "#14241A",
+    "line": "#1E3527",
+    "line2": "#2A4835",
+    "text": "#EEF5EC",
+    "mut": "#ABC0AC",
+    "dim": "#8EA590",
+    "acc": "#C7E77D",
+    "acc2": "#88CEAA",
+    "accInk": "#18230A"
+   },
+   "state": {
+    "ok": "#34D399",
+    "warn": "#FBBF24",
+    "danger": "#F43F5E"
+   },
+   "stripe": "linear-gradient(90deg,#C7E77D 0 40%,#88CEAA 40%)"
+  },
+  {
+   "id": "copper",
+   "name": "Copper Circuit",
+   "group": "Precision",
+   "colors": {
+    "bg": "#0E0A08",
+    "bg2": "#15100D",
+    "panel": "#1A1411",
+    "panel2": "#211915",
+    "line": "#31251E",
+    "line2": "#43332A",
+    "text": "#F5ECE3",
+    "mut": "#C0AD9D",
+    "dim": "#A39181",
+    "acc": "#E89C71",
+    "acc2": "#E4C9A8",
+    "accInk": "#2A1307"
+   },
+   "state": {
+    "ok": "#34D399",
+    "warn": "#FFD84A",
+    "danger": "#F43F5E"
+   },
+   "stripe": "linear-gradient(90deg,#E89C71,#E4C9A8)"
+  },
+  {
+   "id": "electric-lime",
+   "name": "Electric Lime",
+   "group": "Precision",
+   "colors": {
+    "bg": "#0B0C0D",
+    "bg2": "#111314",
+    "panel": "#16181A",
+    "panel2": "#1C1F21",
+    "line": "#282C2F",
+    "line2": "#363B3F",
+    "text": "#F1F4F6",
+    "mut": "#ADB5BC",
+    "dim": "#9199A1",
+    "acc": "#D2F95F",
+    "acc2": "#A7B6C7",
+    "accInk": "#1A2203"
+   },
+   "state": {
+    "ok": "#34D399",
+    "warn": "#FBBF24",
+    "danger": "#F43F5E"
+   },
+   "stripe": "linear-gradient(90deg,#D2F95F 0 30%,transparent 30% 33%,#A7B6C7 33%)"
+  },
+  {
+   "id": "night-shift",
+   "name": "Night Shift",
+   "group": "Mood",
+   "colors": {
+    "bg": "#0D0C0B",
+    "bg2": "#131210",
+    "panel": "#181614",
+    "panel2": "#1E1B18",
+    "line": "#2B2724",
+    "line2": "#38332E",
+    "text": "#E2D6C8",
+    "mut": "#AB9E8F",
+    "dim": "#938677",
+    "acc": "#E7B86F",
+    "acc2": "#E2D6C8",
+    "accInk": "#231803"
+   },
+   "state": {
+    "ok": "#34D399",
+    "warn": "#FF6A33",
+    "danger": "#F43F5E"
+   },
+   "stripe": "linear-gradient(90deg,#E7B86F 0 60%,transparent 60%)"
+  }
+ ]
+}

@@ -1,0 +1,239 @@
+{
+ "legs": [
+  {
+   "arm": "Servo Motor Arm_7.25in Planetary Gearbox Config:1",
+   "gear": "50:1 Planetary Gearbox:1",
+   "lowerj": "Model Motor v4 Mirror v5 (1):1",
+   "upperj": "Ball Joints v8 (1):1",
+   "pivot": [
+    -75.02,
+    226.33,
+    351.68
+   ],
+   "axis": [
+    0.01225,
+    0.0,
+    0.99992
+   ],
+   "lower": [
+    -250.21,
+    256.71,
+    392.81
+   ],
+   "upper": [
+    -84.72,
+    532.58,
+    414.5
+   ],
+   "arm_len": 178.3,
+   "rod_len": 322.4
+  },
+  {
+   "arm": "Servo Motor Arm_7.25in Planetary Gearbox Config:2",
+   "gear": "50:1 Planetary Gearbox:7",
+   "lowerj": "Model Motor v4 v10 (2):1",
+   "upperj": "Ball Joints v8 (5):1",
+   "pivot": [
+    81.52,
+    226.33,
+    353.45
+   ],
+   "axis": [
+    0.01225,
+    0.0,
+    0.99992
+   ],
+   "lower": [
+    255.53,
+    259.88,
+    393.15
+   ],
+   "upper": [
+    85.37,
+    532.72,
+    414.54
+   ],
+   "arm_len": 176.7,
+   "rod_len": 322.3
+  },
+  {
+   "arm": "Servo Motor Arm_7.25in Planetary Gearbox Config:3",
+   "gear": "50:1 Planetary Gearbox:6",
+   "lowerj": "Model Motor v4 Mirror v5:1",
+   "upperj": "Ball Joints v8:1",
+   "pivot": [
+    349.24,
+    226.33,
+    -108.8
+   ],
+   "axis": [
+    -0.85983,
+    0.0,
+    0.51057
+   ],
+   "lower": [
+    471.2,
+    257.38,
+    18.92
+   ],
+   "upper": [
+    400.4,
+    532.42,
+    -134.46
+   ],
+   "arm_len": 174.9,
+   "rod_len": 322.8
+  },
+  {
+   "arm": "Servo Motor Arm_7.25in Planetary Gearbox Config:4",
+   "gear": "50:1 Planetary Gearbox:4",
+   "lowerj": "Model Motor v4 v10 (1):1",
+   "upperj": "Ball Joints v8 (4):1",
+   "pivot": [
+    272.51,
+    226.33,
+    -245.25
+   ],
+   "axis": [
+    -0.85984,
+    0.0,
+    0.51057
+   ],
+   "lower": [
+    216.83,
+    258.28,
+    -420.08
+   ],
+   "upper": [
+    316.29,
+    532.47,
+    -280.74
+   ],
+   "arm_len": 181.6,
+   "rod_len": 323.2
+  },
+  {
+   "arm": "Servo Motor Arm_7.25in Planetary Gearbox Config:5",
+   "gear": "50:1 Planetary Gearbox:3",
+   "lowerj": "Model Motor v4 Mirror v5 (2):1",
+   "upperj": "Ball Joints v8 (2):1",
+   "pivot": [
+    -265.62,
+    226.36,
+    -242.37
+   ],
+   "axis": [
+    0.87209,
+    0.0,
+    0.48935
+   ],
+   "lower": [
+    -211.82,
+    260.09,
+    -418.86
+   ],
+   "upper": [
+    -316.66,
+    532.6,
+    -280.12
+   ],
+   "arm_len": 183.4,
+   "rod_len": 323.3
+  },
+  {
+   "arm": "Servo Motor Arm_7.25in Planetary Gearbox Config:6",
+   "gear": "50:1 Planetary Gearbox:2",
+   "lowerj": "Model Motor v4 v10:1",
+   "upperj": "Ball Joints v8 (3):1",
+   "pivot": [
+    -344.87,
+    226.36,
+    -107.38
+   ],
+   "axis": [
+    0.87208,
+    0.0,
+    0.48935
+   ],
+   "lower": [
+    -465.39,
+    256.29,
+    20.4
+   ],
+   "upper": [
+    -400.68,
+    532.33,
+    -133.71
+   ],
+   "arm_len": 173.0,
+   "rod_len": 322.7
+  }
+ ],
+ "platform_centre": [
+  0.0,
+  532.52,
+  0.0
+ ],
+ "mount_top": 594.3,
+ "frame_mount_z": -372.0,
+ "base_feet": [
+  [
+   -392.9,
+   226.6
+  ],
+  [
+   -392.9,
+   -235.4
+  ],
+  [
+   2.6,
+   454.6
+  ],
+  [
+   2.6,
+   -458.4
+  ],
+  [
+   398.1,
+   226.6
+  ],
+  [
+   406.6,
+   -235.4
+  ]
+ ],
+ "top_outline": [
+  [
+   -260.3,
+   388.7
+  ],
+  [
+   -413.3,
+   -151.2
+  ],
+  [
+   -334.7,
+   -287.4
+  ],
+  [
+   336.9,
+   -282.6
+  ],
+  [
+   415.7,
+   -146.4
+  ],
+  [
+   260.4,
+   388.2
+  ],
+  [
+   75.6,
+   432.8
+  ],
+  [
+   -81.6,
+   433.0
+  ]
+ ]
+}

@@ -1,0 +1,53 @@
+/* HUD window and OBS stream view. The stream view has a transparent background for OBS; the HUD is a compact,
+   game-bar style panel that scales its contents to whatever size its window is, so nothing is ever cut off. */
+:root{--ov-scale:1}
+html,body{margin:0;height:100%;overflow:hidden;background:transparent;color:var(--text);
+  font-family:"Inter","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
+.ov{box-sizing:border-box;height:100%;position:relative}
+.ov-rig{position:relative;min-width:0;min-height:0;border-radius:calc(10px*var(--ov-scale));overflow:hidden}
+.ov-rig canvas{position:absolute;inset:0;width:100%;height:100%}
+.ov-tag{font:650 calc(9.5px*var(--ov-scale))/1 "Cascadia Mono",Consolas,ui-monospace,monospace;letter-spacing:.08em;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;padding:calc(3px*var(--ov-scale)) calc(6px*var(--ov-scale));border-radius:6px;
+  background:rgba(var(--bg-rgb),.7);border:1px solid rgba(var(--text-rgb),.14);min-width:0}
+.ov-tag.live{color:var(--ok);border-color:rgba(var(--ok-rgb),.45)}
+.ov-tag.warn{color:var(--warn);border-color:rgba(var(--warn-rgb),.45)}
+.ov-mark{font:700 calc(8.5px*var(--ov-scale))/1 "Inter",system-ui,sans-serif;letter-spacing:.3em;color:rgba(var(--text-rgb),.4);white-space:nowrap}
+.ov-grip{display:none}
+.ov-vals{display:grid;min-width:0;min-height:0}
+.ov-v{background:rgba(var(--bg-rgb),.72);border:1px solid rgba(var(--text-rgb),.12);border-radius:calc(8px*var(--ov-scale));
+  padding:calc(4px*var(--ov-scale)) calc(7px*var(--ov-scale));display:flex;flex-direction:column;justify-content:center;min-width:0;min-height:0;overflow:hidden}
+.ov-v small{font-size:calc(9.5px*var(--ov-scale));color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov-v b{font:650 calc(15px*var(--ov-scale))/1.15 "Cascadia Mono",Consolas,ui-monospace,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov-v b i{font-style:normal;font-size:.62em;color:var(--mut);margin-left:3px}
+body.ov-norig .ov-rig,body.ov-novals .ov-vals{display:none}
+
+/* ---- in-game panel: header, then rig and values side by side (row) or stacked (col) */
+html:has(body.ov-hud){background:rgb(var(--bg-rgb))}
+body.ov-hud .ov{display:grid;gap:calc(6px*var(--ov-scale));padding:calc(8px*var(--ov-scale));
+  background:linear-gradient(180deg,rgba(var(--text-rgb),.05),transparent 40%),rgba(var(--bg-rgb),.96);
+  border:1px solid rgba(var(--text-rgb),.14);border-radius:12px}
+body.ov-hud.ov-row .ov{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+body.ov-hud.ov-col .ov{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1.2fr) minmax(0,1fr)}
+body.ov-hud .ov-head{grid-column:1/-1;display:flex;align-items:center;gap:calc(6px*var(--ov-scale));min-width:0}
+body.ov-hud .ov-mark{margin-left:auto}
+body.ov-hud .ov-rig{background:radial-gradient(ellipse at 50% 70%,rgba(var(--acc-rgb),.10),transparent 70%)}
+body.ov-hud .ov-vals{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:calc(5px*var(--ov-scale))}
+body.ov-hud.ov-norig.ov-row .ov,body.ov-hud.ov-novals.ov-row .ov{grid-template-columns:minmax(0,1fr)}
+body.ov-hud.ov-norig.ov-col .ov,body.ov-hud.ov-novals.ov-col .ov{grid-template-rows:auto minmax(0,1fr)}
+body.ov-hud .ov{cursor:grab}
+body.ov-hud.ov-moving .ov{border:1.5px dashed var(--cyan);cursor:move}
+body.ov-hud.ov-moving .ov-grip{display:block;font:600 calc(9px*var(--ov-scale))/1 "Inter",system-ui,sans-serif;color:var(--cyan)}
+
+/* ---- OBS stream view: unchanged look, tag over the rig, mark bottom right */
+body.ov-stream .ov{display:flex;flex-direction:column;gap:calc(8px*var(--ov-scale));padding:calc(10px*var(--ov-scale))}
+body.ov-stream.ov-row .ov{flex-direction:row}
+body.ov-stream .ov-head{position:absolute;left:calc(18px*var(--ov-scale));top:calc(18px*var(--ov-scale));right:calc(18px*var(--ov-scale));z-index:2;pointer-events:none}
+body.ov-stream .ov-mark{position:fixed;right:calc(14px*var(--ov-scale));bottom:calc(8px*var(--ov-scale))}
+body.ov-stream .ov-tag{display:inline-block}
+body.ov-stream .ov-rig{flex:1;min-height:120px;min-width:160px;background:radial-gradient(ellipse at 50% 70%,rgba(var(--bg-rgb),.55),rgba(var(--bg-rgb),.15) 70%,transparent)}
+body.ov-stream .ov-vals{grid-template-columns:repeat(auto-fill,minmax(calc(92px*var(--ov-scale)),1fr));gap:calc(6px*var(--ov-scale))}
+body.ov-stream.ov-row .ov-vals{width:40%;align-content:start}
+body.ov-stream .ov-v{padding:calc(5px*var(--ov-scale)) calc(8px*var(--ov-scale))}
+body.ov-stream .ov-v small{font-size:calc(10px*var(--ov-scale))}
+body.ov-stream .ov-v b{font-size:calc(16px*var(--ov-scale))}
+body.ov-stream .ov-v{text-shadow:0 1px 2px rgba(0,0,0,.7)}

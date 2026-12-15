@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="vektor">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vektor</title>
+<link rel="icon" href="assets/vektor.svg" type="image/svg+xml">
+<link rel="stylesheet" href="themes.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="bg"></div>
+<div class="shell">
+  <aside class="side">
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 48 48" aria-hidden="true"><defs>
+<linearGradient id="vg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#7C3AED"/><stop offset="1" stop-color="#22D3EE"/></linearGradient>
+<linearGradient id="vp" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#22D3EE" stop-opacity=".55"/><stop offset="1" stop-color="#7C3AED" stop-opacity=".55"/></linearGradient></defs>
+<path d="M33.5 6.6 24 1.2 4.6 12.4v22.4L24 46l19.4-11.2V17.4" fill="none" stroke="url(#vg)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M9.5 29.5 21 23.2l13.5 5.3L23 35.3Z" fill="url(#vp)" stroke="#9AEFFA" stroke-width="1.4" stroke-linejoin="round"/>
+<path d="M22 29.2 39.5 9.5" stroke="url(#vg)" stroke-width="3.2" stroke-linecap="round"/>
+<path d="M31.8 8.7 40.6 8.4 40.3 17.2" fill="none" stroke="#22D3EE" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="22" cy="29.2" r="2.4" fill="#E6FBFF"/>
+</svg>
+      <div><div class="word">VEKTOR <span class="beta-chip" title="Beta: still being tested. Keep the rig's own emergency stop in reach.">BETA</span></div><div class="sub">motion engine</div></div>
+    </div>
+    <nav id="nav">
+      <button data-page="drive" class="on"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 12l5-3M3.5 12h3M17.5 12h3M12 3.5v3"/></svg>Drive</button>
+      <button data-page="tune"><svg viewBox="0 0 24 24"><path d="M5 4v16M12 4v16M19 4v16"/><circle cx="5" cy="14" r="2.2"/><circle cx="12" cy="8" r="2.2"/><circle cx="19" cy="16" r="2.2"/></svg>Tune</button>
+      <button data-page="games"><svg viewBox="0 0 24 24"><path d="M6 8h12a4 4 0 014 4v1a4 4 0 01-7 2.6L14 14h-4l-1 1.6A4 4 0 012 13v-1a4 4 0 014-4z"/><path d="M7 10.5v3M5.5 12h3"/></svg>Games</button>
+      <button data-page="rig"><svg viewBox="0 0 24 24"><path d="M4 16l8-4 8 4-8 4z"/><path d="M6 15V8M18 15V8M12 12V4"/></svg>Rig</button>
+      <button data-page="garage"><svg viewBox="0 0 24 24"><path d="M3 10l9-6 9 6v10H3z"/><path d="M7 20v-6h10v6M7 17h10"/></svg>Garage</button>
+      <button data-page="rec"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5" class="fill"/></svg>Recordings</button>
+      <button data-page="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>Settings</button>
+    </nav>
+    <div class="side-foot">
+      <div class="maker">by <span class="ak" role="img" aria-label="AKDESIGNS"></span></div>
+      <div class="pill" id="rigPill"><i></i><span>No rig</span></div>
+      <div class="perf" id="perf">—</div>
+    </div>
+  </aside>
+
+  <main>
+    <header class="top">
+      <div class="game-chip" id="gameChip"><i></i><span class="gicon mono hidden" id="gameIcon"></span><div><b id="gameName">Waiting for a game</b><small id="gameSub">Start a supported game and Vektor picks it up</small></div><button class="btn small hidden" id="stopTestTop" style="margin-left:auto;flex:none" title="Stop the test motion started on the Rig page">Stop test</button></div>
+      <div class="top-mid">
+        <span class="label">Intensity</span>
+        <div class="slider compact" id="intensityTop" data-min="0" data-max="100" data-step="1" data-unit="%"></div>
+      </div>
+      <div class="state-pill" id="statePill">DISARMED</div>
+      <button class="btn arm" id="armBtn"><span>ARM</span></button>
+      <button class="btn stop" id="stopBtn" title="Stop now (Esc)"><span>STOP</span></button>
+    </header>
+
+    <div class="default-bar hidden" id="defaultRigBar" role="status"><span id="defaultRigText"></span>
+      <button class="btn small" id="defaultRigUse">Use it</button><button class="ghost" id="defaultRigNo">Not now</button></div>
+
+    <!-- DRIVE -->
+    <section class="page on" id="page-drive">
+      <div class="dash-bar"><span class="hint" id="dashHint"></span>
+        <div class="inline"><button class="ghost" id="hudBtn" title="A small always-on-top window with your rig and stats, for playing">In-game HUD…</button>
+          <button class="ghost hidden" id="dashReset">Reset layout</button><button class="ghost" id="dashEdit" aria-pressed="false">Customize</button></div></div>
+      <div class="dash-tray hidden" id="dashTray"></div>
+      <div class="grid drive" id="dash">
+        <div class="panel hero" data-w="platform">
+          <div class="panel-h"><h3>Platform</h3><span class="hint" id="platHint">True scale</span></div>
+          <div class="rig3d vz-host"><canvas id="rigCanvas" aria-label="3D view of the rig. Drag to orbit, scroll to zoom, keys 1 to 4 change the view."></canvas></div>
+          <div class="act-row" id="actRow"></div>
+        </div>
+        <div class="panel" data-w="axes">
+          <div class="panel-h"><h3>Axes</h3><span class="hint" id="metersHint">Sent to the rig</span></div>
+          <div id="meters" class="meters"></div>
+        </div>
+        <div class="panel" data-w="gforce">
+          <div class="panel-h"><h3>G-forces</h3><span class="hint" id="speedHint">—</span></div>
+          <canvas id="gg"></canvas>
+        </div>
+        <div class="panel wide" data-w="scope">
+          <div class="panel-h"><h3>Telemetry</h3><span class="hint">Output to the rig, last 10 s</span></div>
+          <canvas id="scopeDrive" class="scope"></canvas>
+          <div class="legend" id="legendDrive"></div>
+        </div>
+        <div class="panel" data-w="session">
+          <div class="panel-h"><h3>Session</h3><span class="hint" id="sessHint"></span></div>
+          <div class="sess" id="sessBox"></div>
+        </div>
+        <div class="panel" data-w="values">
+          <div class="panel-h"><h3>Live values</h3><span class="hint">Choose them with Customize</span></div>
+          <div class="vals" id="valsBox"></div>
+          <div class="vals-pick hidden" id="valsPick"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TUNE -->
+    <section class="page" id="page-tune">
+      <div class="tune-head">
+        <div class="chips" id="tuneGames"></div>
+        <div class="inline"><div class="seg" id="presetSeg"></div>
+          <button class="btn small" id="openStyles" title="About twenty styles, each sized to your rig's travel">Styles for your rig…</button>
+          <button class="ghost hidden" id="undoStyle">Undo style</button></div>
+      </div>
+      <div class="grid tune">
+        <div class="panel">
+          <div class="panel-h"><h3 id="tuneTitle">Profile</h3><button class="ghost" id="resetProfile">Reset to default</button></div>
+          <div class="field-row"><label>Overall strength</label><div class="slider" id="overall" data-min="0" data-max="150" data-step="1" data-unit="%"></div></div>
+          <div class="tabs" id="axisTabs"></div>
+          <div id="axisSliders" class="axis-sliders"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-h"><h3>Live response</h3><span class="hint" id="scopeHint">Input vs output</span></div>
+          <canvas id="scopeTune" class="scope tall"></canvas>
+          <div class="legend"><span><i class="lg-input"></i>Game input</span><span><i class="lg-cue"></i>Cue output</span><span><i class="lg-out"></i>Sent to rig</span></div>
+          <p class="note" id="axisHelp"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- GAMES -->
+    <section class="page" id="page-games">
+      <div class="panel-h page-h"><h2>Games</h2>
+        <div class="field-inline"><label>Source</label><select id="gameSelect"></select></div>
+      </div>
+      <div class="cards" id="gameCards"></div>
+      <div class="panel-h sims-h"><h3>More simulators</h3><span class="note">Not supported yet: Vektor can't read these games' telemetry. Shown so you can see what's coming.</span></div>
+      <div id="simCards"></div>
+    </section>
+
+    <!-- RIG -->
+    <section class="page" id="page-rig">
+      <div class="panel-h page-h"><h2>Rig</h2><div class="seg" id="rigSeg"></div></div>
+      <div class="panel profilebar">
+        <span class="label">Rig profile</span>
+        <select id="rigProfSel"></select>
+        <button class="ghost" id="rigProfLoad">Load</button>
+        <button class="btn small" id="rigProfSave">Save</button>
+        <span class="sep"></span>
+        <input type="text" id="rigProfName" placeholder="Name for a new profile" maxlength="40">
+        <button class="ghost" id="rigProfSaveAs">Save as new</button>
+        <button class="ghost" id="rigProfRename">Rename</button>
+        <span class="sep"></span>
+        <button class="btn small" id="wizOpen" title="Check the geometry, the controller and every axis's direction, step by step">Setup wizard…</button>
+        <button class="ghost danger" id="rigProfDelete">Delete</button>
+      </div>
+      <div class="grid rig">
+        <div class="col">
+          <div class="panel">
+            <div class="panel-h"><h3>Connection</h3><span class="hint" id="rigMsg"></span></div>
+            <div class="sim-banner hidden" id="simBanner">Simulated rig. Nothing is plugged in; Vektor is talking to a built-in stand-in for the controller.</div>
+            <div class="field-row"><label>Port</label>
+              <div class="inline"><select id="portSelect"></select><button class="ghost" id="refreshPorts">Refresh</button>
+                <button class="btn small" id="connectBtn">Connect</button></div></div>
+            <p class="note" id="portNote"></p>
+            <div class="field-row"><label for="autoConnect">Connect on start</label><label class="switch"><input type="checkbox" id="autoConnect"><span></span></label></div>
+            <div class="kv" id="rigKv"></div>
+            <pre class="log" id="rigLog"></pre>
+          </div>
+          <div class="panel">
+            <div class="panel-h"><h3>Test motion</h3><span class="hint">Compare this with your rig</span></div>
+            <div class="preview vz-host"><canvas id="rigCanvas2" aria-label="3D view of the rig for test motion. Drag to orbit, scroll to zoom."></canvas></div>
+            <div class="field-row"><label>Axis</label><div class="seg small" id="testAxis"></div></div>
+            <div class="field-row"><label>Amplitude</label><div class="slider" id="testAmp" data-min="5" data-max="100" data-step="1" data-unit="%"></div></div>
+            <div class="field-row"><label>Period</label><div class="slider" id="testPeriod" data-min="1" data-max="10" data-step="0.5" data-unit=" s"></div></div>
+            <div class="field-row"><label>Engine</label><span class="note tight" id="testNow">Not running</span></div>
+            <div class="inline gap"><span class="note">Start test runs through the normal safety ramp; arm to move the real rig. The screen preview only moves the drawing.</span>
+              <span class="inline"><button class="ghost" id="demoBtn">Preview on screen only</button><button class="btn small" id="testBtn">Start test</button></span></div>
+          </div>
+        </div>
+        <div class="col">
+          <div class="panel" id="sfxLayoutPanel">
+            <div class="panel-h"><h3>Actuator layout</h3><span class="hint">mm, measured on the cockpit frame</span></div>
+            <p class="note top">Forward is from the frame's origin (front cross rail at +577, rear at −742). Sideways is from the frame centre line, left positive.</p>
+            <div class="act-grid" id="actGrid"></div>
+            <div class="field-row"><label for="actMirror">Mirror left and right</label><label class="switch"><input type="checkbox" id="actMirror"><span></span></label></div>
+            <div class="spacing" id="actSpacing"></div>
+            <div class="divider"></div>
+            <div class="panel-h"><h3>Upper rig on the actuators</h3><span class="hint">mm · drawn and balanced, never sent</span></div>
+            <div class="form" id="sfxFrameForm">
+              <label>Frame length (front to back)<input type="number" step="5" data-k="length"></label>
+              <label>Frame centre ahead of the actuators' centre<input type="number" step="5" data-k="forward"></label>
+              <label>Frame centre left of the actuators' centre<input type="number" step="5" data-k="side"></label>
+            </div>
+            <div class="upper" id="sfxUpper"></div>
+            <div class="inline gap"><span class="note">Length and width for the controller come from the actuator positions only.</span><button class="btn small" id="actApply">Apply layout</button></div>
+          </div>
+          <div class="panel" id="sfx4Panel">
+            <div class="panel-h"><h3>SFX4 calibration</h3><span class="hint">Measured values only</span></div>
+            <div class="form" id="sfx4Form"></div>
+            <div class="inline gap">
+              <label class="check"><input type="checkbox" id="cfgCalibrated"> These values were measured on the rig</label>
+              <button class="btn small" id="applyCfg">Send to controller</button>
+            </div>
+            <div class="divider"></div>
+            <div class="field-row"><label>Reference height (mm)</label>
+              <div class="inline"><input type="number" id="refHeight" value="50" step="0.5"><button class="btn small" id="refBtn">Set reference</button></div></div>
+            <p class="note">Move all four actuators to the same known height by hand or with your homing routine, then set the reference. Arming needs both steps.</p>
+          </div>
+          <div class="panel hidden" id="hexPanel">
+            <div class="panel-h"><h3>Hexapod layout</h3><span class="hint">Used for the rig view</span></div>
+            <div class="field-row"><label>Layout</label><div class="seg small" id="hexPreset"><button data-v="cad">Standard rotary</button><button data-v="custom">Custom</button></div></div>
+            <div id="hexCustom">
+              <div class="field-row"><label>Start from</label><div class="inline"><select id="hexTemplate"></select><button class="ghost" id="hexDefaults" title="Put back this template's typical numbers, cockpit included">Load defaults</button></div></div>
+              <p class="note" id="hexTplNote"></p>
+              <div class="field-row"><label>Leg type</label><div class="seg small" id="hexType"><button data-v="rotary">Rotary (motor + arm)</button><button data-v="linear">Linear actuators</button></div></div>
+              <div class="field-row" id="hexArmRow"><label>Crank arms point</label><div class="seg small" id="hexArmDir"><button data-v="out">Away from partner</button><button data-v="in">Towards partner</button></div></div>
+              <div id="hexSliders"></div>
+              <p class="note">Each joint angle is how far either side of its pair's centre line the two joints sit, measured around the middle. A pair sits at the front, and the other two are 120° round from it.</p>
+            </div>
+            <div class="divider"></div>
+            <div class="panel-h"><h3>Cockpit on the platform</h3><span class="hint">mm</span></div>
+            <div class="form" id="cockpitForm">
+              <label>Cockpit length (front to back)<input type="number" step="5" data-k="length"></label>
+              <label>Cockpit width<input type="number" step="5" data-k="width"></label>
+              <label>Cockpit centre ahead of hexapod centre<input type="number" step="5" data-k="forward"></label>
+              <label>Cockpit centre left of hexapod centre<input type="number" step="5" data-k="side"></label>
+            </div>
+            <div class="upper" id="hexUpper"></div>
+            <p class="note" id="hexNote">The stock 6DOF firmware keeps its own geometry. This layout only changes what Vektor draws, so set it to match how your rig is built.</p>
+            <div class="inline gap"><span class="note" id="hexErr"></span><button class="btn small" id="hexApply">Apply layout</button></div>
+          </div>
+          <div class="panel hidden" id="knaufPanel">
+            <div class="panel-h"><h3>6DOF output</h3><span class="hint">Stock 6DOF controller firmware</span></div>
+            <div id="knaufUse"></div>
+            <div class="field-row"><label>Lane order</label><div class="inline" id="knaufOrder"></div></div>
+            <div class="field-row"><label>Update rate</label><div class="slider" id="knaufRate" data-min="20" data-max="250" data-step="5" data-unit=" Hz"></div></div>
+            <div class="inline gap"><span class="note" id="knaufLine"></span><button class="btn small" id="knaufApply">Apply</button></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RECORDINGS -->
+    <!-- GARAGE -->
+    <section class="page" id="page-garage">
+      <div class="panel-h page-h"><h2>Garage</h2>
+        <div class="inline"><input type="file" id="cadFile" class="hidden" accept=".step,.stp,.json,.f3d,.f3z,.sldasm,.sldprt,.iam,.ipt,.stl,.obj,.3mf,.igs,.iges">
+          <button class="btn small" id="cadImport">Import a rig model…</button></div></div>
+      <p class="note garage-note">Every rig you've set up or imported. Pick one to watch it follow the game, a test or a replay on its own geometry. Watching never sends anything; switching rigs is only offered while disarmed. Import reads STEP files (Fusion, SolidWorks, Onshape, Inventor, FreeCAD) and Vektor's Fusion export.</p>
+      <div class="garage">
+        <div class="garage-cards" id="garageCards"></div>
+        <div class="panel garage-detail hidden" id="garageDetail">
+          <div class="panel-h"><div><h3 id="gdName"></h3><span class="hint" id="gdKind"></span></div>
+            <div class="inline"><button class="btn small" id="gdUse">Use this rig</button><button class="ghost" id="gdDefault">Make default</button></div></div>
+          <div class="showroom vz-host"><canvas id="gdCanvas" aria-label="Showroom: the selected rig following the current motion cue. Display only. Drag to orbit, scroll to zoom."></canvas></div>
+          <div class="kv" id="gdFacts"></div>
+          <div class="inline gd-actions"><button class="ghost" id="gdDemo" title="Replay a made-up lap so the rig has something to follow. Only while disarmed.">Play the demo lap</button><button class="btn small" id="gdStyles">Styles for this rig…</button><button class="ghost" id="gdRename">Rename</button><button class="ghost" id="gdExport">Export</button><button class="ghost danger" id="gdDelete">Delete</button></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" id="page-rec">
+      <div class="panel-h page-h"><h2>Recordings</h2><div class="inline"><button class="ghost" id="demoLapBtn" title="A made-up lap for trying Vektor without a game">Add the demo lap</button><button class="btn rec" id="recBtn"><i></i><span>Record</span></button></div></div>
+      <div class="panel">
+        <p class="note">Recordings store the game's telemetry, not rig positions, so you can replay a lap while you tune any profile or rig.</p>
+        <div id="recList" class="list"></div>
+      </div>
+      <div class="panel hidden ghost-panel" id="ghostPanel">
+        <div class="panel-h"><h3 id="ghTitle">Compare two styles</h3><button class="ghost" id="ghClose">Close</button></div>
+        <p class="note tight">Runs the recording through two profiles side by side, offline, for <b id="ghGame"></b>. Nothing is sent to the rig.</p>
+        <div class="inline gh-pick"><label for="ghA">First</label><select id="ghA"></select><label for="ghB">Second</label><select id="ghB"></select><button class="btn small" id="ghRun">Compare</button></div>
+        <div class="hidden" id="ghResult">
+          <div class="seg gh-axes" id="ghAxes" role="group" aria-label="Axis"></div>
+          <canvas id="ghChart" class="scope tall" aria-label="The chosen axis's movement for both profiles over the recording"></canvas>
+          <div class="legend" id="ghLegend"></div>
+          <table class="gh-stats" id="ghStats"></table>
+          <p class="note" id="ghNote"></p>
+        </div>
+      </div>
+      <div class="panel" id="flPanel">
+        <div class="panel-h"><div><h3>Flight recorder</h3><span class="hint">The last minute of what Vektor asked for and sent, saved when you press STOP</span></div><button class="ghost" id="flSave">Save the last minute</button></div>
+        <div class="sess-split"><div id="flList" class="list"></div>
+          <div class="sess-detail hidden" id="flDetail"><div class="panel-h"><h4 id="flTitle"></h4><div class="inline"><a class="ghost btnlike" id="flExport">Export</a><button class="ghost danger" id="flDelete">Delete</button></div></div>
+            <canvas id="flChart" class="scope tall" aria-label="Each axis over the saved minute, the safety state and the messages"></canvas>
+            <div class="legend" id="flLegend"></div>
+            <ol class="fl-events" id="flEvents"></ol></div></div>
+      </div>
+      <div class="panel sessions">
+        <div class="panel-h"><h3>Sessions</h3><span class="hint">Peaks and totals from every drive over 20 seconds</span></div>
+        <div class="sess-split"><div id="sessList" class="list"></div>
+          <div class="sess-detail hidden" id="sessDetail"><div class="panel-h"><h4 id="sdTitle"></h4><button class="ghost danger" id="sdDelete">Delete</button></div>
+            <div class="sess" id="sdBox"></div><canvas id="sdChart" class="scope tall" aria-label="Speed, g-forces and rig angles over the session"></canvas>
+            <div class="legend" id="sdLegend"></div></div></div>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="page" id="page-settings">
+      <div class="panel-h page-h"><h2>Settings</h2></div>
+      <div class="grid settings">
+        <div class="panel">
+          <div class="panel-h"><h3>Safety</h3></div>
+          <div class="field-row"><label>Fade in / out</label><div class="slider" id="setRamp" data-min="0.3" data-max="5" data-step="0.1" data-unit=" s"></div></div>
+          <div class="field-row"><label>Top speed</label><div class="slider" id="setSpeed" data-min="0.3" data-max="10" data-step="0.1" data-unit="×/s"></div></div>
+          <div class="field-row"><label>Park after no data</label><div class="slider" id="setPark" data-min="0.1" data-max="3" data-step="0.05" data-unit=" s"></div></div>
+          <div class="field-row"><label>Disarm when parked for</label><div class="slider" id="setDisarm" data-min="5" data-max="600" data-step="5" data-unit=" s"></div></div>
+          <p class="note">Top speed caps how fast any axis can travel, in full-range sweeps per second. Lower is gentler.</p>
+        </div>
+        <div class="panel">
+          <div class="panel-h"><h3>Telemetry</h3></div>
+          <div class="field-row"><label>DiRT Rally 2.0 / F1 UDP port</label><input type="number" id="setPortCm"></div>
+          <div class="field-row"><label>EA WRC UDP port</label><input type="number" id="setPortWrc"></div>
+          <div class="field-row"><label for="setLan">Accept data from other PCs</label><label class="switch"><input type="checkbox" id="setLan"><span></span></label></div>
+          <div class="inline gap"><span class="note">Leave the LAN option off unless the game runs on another computer.</span><button class="btn small" id="savePorts">Save</button></div>
+          <div class="divider"></div>
+          <div class="field-row"><label for="setFlight">Ace Combat controller</label>
+            <select id="setFlight"><option value="auto">Automatic (gamepad first)</option><option value="gamepad">Gamepad</option><option value="joystick">Joystick or HOTAS</option></select></div>
+          <div class="field-row"><label for="setFlightInv">Invert flight pitch</label><label class="switch"><input type="checkbox" id="setFlightInv"><span></span></label></div>
+        </div>
+        <div class="panel appearance">
+          <div class="panel-h"><h3>Appearance</h3><button class="ghost" id="themeReset">Restore Vektor</button></div>
+          <div id="themeGallery" class="theme-gallery" role="radiogroup" aria-label="Colour theme"></div>
+          <p class="note">Themes change colours only. Safety states keep their words and icons in every theme, and STOP stays red.</p>
+          <div class="divider"></div>
+          <div class="field-row"><label for="setArt">Fetch art from your launchers</label><label class="switch"><input type="checkbox" id="setArt"><span></span></label></div>
+          <p class="note">For games you have installed, Vektor shows the pictures your own launcher keeps: Steam's library cache, the Xbox app's tiles and GOG's icons, read straight from this PC. When this is on and the PC is online, missing pictures for games installed through Steam or Epic are fetched from that launcher's own servers in the background (never while the rig is armed). Games you don't have show Vektor's own drawing or their name.</p>
+          <div class="kv" id="artTable"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-h"><h3>Windows</h3></div>
+          <div class="field-row"><label for="setStartup">Start with Windows</label><label class="switch"><input type="checkbox" id="setStartup"><span></span></label></div>
+          <div class="field-row"><label for="setMin">Start in the tray</label><label class="switch"><input type="checkbox" id="setMin"><span></span></label></div>
+          <p class="note">Closing this window leaves Vektor running in the tray. Use the tray icon's menu to quit.</p>
+          <div class="kv" id="aboutKv"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+<div class="modal hidden" id="cadModal" role="dialog" aria-modal="true" aria-labelledby="cadTitle">
+  <div class="modal-card">
+    <div class="panel-h"><h3 id="cadTitle">Rig model</h3><span class="badge" id="cadConf"></span></div>
+    <p class="err" id="cadErr"></p><p class="note" id="cadFound"></p>
+    <div id="cadBody" class="cad-body">
+      <div class="cad-preview vz-host"><canvas id="cadCanvas" aria-label="Preview of the imported rig. Check that the green FRONT arrow points where you sit facing."></canvas></div>
+      <div class="cad-side">
+        <div class="kv" id="cadFacts"></div>
+        <ul class="evidence" id="cadEvidence"></ul>
+        <div class="cad-parts">
+          <div class="cad-parts-h"><b>Upper rig</b><span class="note">Tick the parts mounted on the platform</span></div>
+          <div class="parts-list" id="cadParts"></div>
+          <p class="note" id="cadUpper"></p>
+        </div>
+        <div class="field-row"><label>Which way is forward?</label><div class="seg small" id="cadForward"></div></div>
+        <div class="field-row hidden" id="cadStrokeRow"><label for="cadStroke">Actuator stroke, mm</label><input type="number" id="cadStroke" min="10" max="500" step="1"></div>
+        <div class="field-row"><label for="cadName">Name</label><input type="text" id="cadName" maxlength="40"></div>
+        <p class="note">Saving adds the rig to your Garage. It isn't used until you pick it. An SFX4 rig starts uncalibrated: confirm its numbers on the Rig page before arming.</p>
+      </div>
+    </div>
+    <div class="inline modal-actions"><button class="ghost" id="cadCancel">Cancel</button><button class="ghost" id="cadSave">Save to Garage</button><button class="btn small" id="cadSaveUse">Save and use</button></div>
+  </div>
+</div>
+<div class="modal hidden" id="styleModal" role="dialog" aria-modal="true" aria-labelledby="stTitle">
+  <div class="modal-card wide">
+    <div class="panel-h"><h3 id="stTitle">Styles</h3><button class="ghost" id="stClose">Close</button></div>
+    <p class="note top" id="stRig"></p>
+    <div class="st-body">
+      <div class="st-grid" id="stGrid"></div>
+      <div class="st-detail hidden" id="stDetail">
+        <h4 id="stName"></h4>
+        <p class="note tight">What changes from your current profile:</p>
+        <ul class="st-changes" id="stChanges"></ul>
+        <p class="note" id="stNote"></p>
+        <div class="inline"><button class="btn small" id="stApply">Apply</button><button class="ghost" id="stFit" title="Keep your own tuning and only lower the limits this rig needs">Fit my tuning instead</button></div>
+        <p class="note">Applying replaces this game's profile. It's offered only while disarmed, and Undo puts the old one back.</p>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="modal hidden" id="wizModal" role="dialog" aria-modal="true" aria-labelledby="wizTitle">
+  <div class="modal-card wide">
+    <div class="panel-h"><h3 id="wizTitle">Rig setup</h3><button class="ghost" id="wizClose">Close</button></div>
+    <ol class="wz-steps" id="wizSteps"><li>Rig</li><li>Controller</li><li>Directions</li><li>Done</li></ol>
+    <div class="wz-body" id="wizBody"></div>
+    <div class="inline wz-nav"><button class="ghost" id="wizBack">Back</button><button class="btn small" id="wizNext">Next</button></div>
+  </div>
+</div>
+<div class="modal hidden" id="hudModal" role="dialog" aria-modal="true" aria-labelledby="hudTitle">
+  <div class="modal-card">
+    <div class="panel-h"><h3 id="hudTitle">HUD and stream view</h3><button class="ghost" id="hudClose">Close</button></div>
+    <p class="note top">A small view of your rig and its numbers for while you play, or for viewers. Both only read what Vektor is doing; they never send anything.</p>
+    <div class="hud-body">
+      <div class="hud-opts">
+        <div class="field-row"><label>Show</label><div class="inline" id="hudShow">
+          <label class="check"><input type="checkbox" data-k="rig" checked> Rig</label>
+          <label class="check"><input type="checkbox" data-k="g" checked> G-forces</label>
+          <label class="check"><input type="checkbox" data-k="values" checked> Values</label></div></div>
+        <div class="field-row"><label>Values</label><span class="note tight">The ones picked for Live values on the Drive page</span></div>
+        <div class="field-row"><label for="hudLayout">Layout</label><select id="hudLayout"><option value="row">Side by side</option><option value="col">Rig above values</option></select></div>
+        <h4>In-game window <small class="beta">Windows</small></h4>
+        <div class="field-row"><label for="hudSize">Size</label><select id="hudSize"><option value="s">Small</option><option value="m" selected>Medium</option><option value="l">Large</option></select></div>
+        <div class="field-row"><label for="hudCorner">Corner</label><select id="hudCorner"><option value="top-right">Top right</option><option value="top-left">Top left</option><option value="bottom-right">Bottom right</option><option value="bottom-left">Bottom left</option></select></div>
+        <div class="field-row"><label for="hudOpacity">See-through</label><input type="range" id="hudOpacity" min="0" max="60" step="5" value="10" title="Left: solid. Right: most see-through."></div>
+        <div class="field-row"><label for="hudClick" title="Clicks go to the game underneath. Hold Ctrl to drag the HUD.">Clicks pass through</label><label class="switch"><input type="checkbox" id="hudClick"><span></span></label></div>
+        <div class="inline"><button class="btn small" id="hudOpen">Open HUD</button><button class="ghost" id="hudOff">Close HUD</button></div>
+        <p class="note" id="hudMsg">A small panel with no title bar that stays on top of your game. Drag it anywhere (hold Ctrl if clicks pass through), or pick a corner. Works over games in windowed or borderless mode; exclusive full-screen games draw over every window.</p>
+        <h4>Stream view (OBS)</h4>
+        <p class="note tight">Add a Browser source in OBS with this address. The background is transparent.</p>
+        <div class="inline"><input type="text" id="obsUrl" readonly><button class="ghost" id="obsCopy">Copy</button></div>
+        <div class="field-row"><label for="obsSize">Size</label><select id="obsSize"><option value="1">Normal</option><option value="1.5">Large</option><option value="2">Extra large</option></select></div>
+      </div>
+      <div class="hud-preview"><iframe id="hudFrame" title="Preview of the HUD"></iframe><span class="note tight" id="hudSizeNote"></span></div>
+    </div>
+  </div>
+</div>
+<div class="toasts" id="toasts"></div>
+<script src="rigmath.js"></script>
+<script src="rigview.js"></script>
+<script src="values.js"></script>
+<script src="app.js"></script>
+<script src="garage.js"></script>
+<script src="styles.js"></script>
+<script src="dashboard.js"></script>
+<script src="tools.js"></script>
+</body>
+</html>

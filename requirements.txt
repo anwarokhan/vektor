@@ -1,0 +1,3 @@
+# Vektor itself needs only Python's standard library. On Windows, pywebview gives it its own windows
+# (Microsoft's WebView2, built into Windows 10 and 11); without it Vektor uses a Chrome or Edge app window.
+pywebview>=5.3; sys_platform == "win32"

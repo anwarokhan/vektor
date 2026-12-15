@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+*.vkr
+/build/
+/dist/
+.vscode/
+
+# build output
+dist/
+build/
+packaging/build/

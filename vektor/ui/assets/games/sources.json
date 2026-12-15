@@ -1,0 +1,25 @@
+{
+ "fetched": "2026-12-14",
+ "games": {
+  "elite": {
+   "appid": 359320,
+   "files": {
+    "hero.jpg": {
+     "from": "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/359320/library_hero.jpg",
+     "bytes": 89517,
+     "sha256": "8d3ae5dbcb5f0036"
+    },
+    "logo.png": {
+     "from": "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/359320/logo.png",
+     "bytes": 3644,
+     "sha256": "e190dc8bb43f27a6"
+    },
+    "icon.jpg": {
+     "from": "https://shared.fastly.steamstatic.com/community_assets/images/apps/359320/670f2f289a180f7ac291585df847009640ebf1c5.jpg",
+     "bytes": 861,
+     "sha256": "34b342c164a13818"
+    }
+   }
+  }
+ }
+}

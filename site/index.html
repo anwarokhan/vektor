@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vektor (beta) · free motion software for DIY sim rigs</title>
+<meta name="description" content="Vektor is a free Windows app that turns game telemetry into motion for DIY motion simulator rigs: SFX-100 style 4DOF rigs and rotary 6DOF platforms.">
+<link rel="icon" href="img/vektor.svg">
+<style>
+:root{--bg:#070b14;--panel:#0e1526;--line:#1d2840;--text:#e6edf8;--mut:#8a97b0;--cyan:#22d3ee;--violet:#7c3aed;--amber:#f5a524}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:radial-gradient(1200px 600px at 80% -10%,rgba(124,58,237,.18),transparent 60%),radial-gradient(900px 500px at 0% 10%,rgba(34,211,238,.10),transparent 60%),var(--bg);
+  color:var(--text);font:16px/1.6 "Segoe UI Variable Text","Segoe UI",Inter,system-ui,sans-serif}
+a{color:var(--cyan)}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+header{display:flex;align-items:center;justify-content:space-between;padding:22px 0}
+.brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--text)}
+.brand img{width:38px;height:38px}
+.brand b{letter-spacing:.32em;font-size:18px}
+nav a{color:var(--mut);text-decoration:none;margin-left:22px;font-size:14px}
+nav a:hover{color:var(--text)}
+.hero{display:grid;grid-template-columns:1.05fr 1fr;gap:44px;align-items:center;padding:48px 0 30px}
+h1{font-size:clamp(34px,5vw,54px);line-height:1.05;margin:0 0 18px;letter-spacing:-.02em}
+h1 span{background:linear-gradient(90deg,var(--cyan),var(--violet));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{color:#c3cde0;font-size:18px;max-width:34em}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin:26px 0 10px}
+.btn{display:inline-flex;align-items:center;gap:10px;padding:14px 22px;border-radius:12px;font-weight:700;text-decoration:none;font-size:16px}
+.btn.primary{background:var(--cyan);color:#04121a;box-shadow:0 10px 30px rgba(34,211,238,.25)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.ghost{border:1px solid var(--line);color:var(--text);background:rgba(255,255,255,.02)}
+.small{color:var(--mut);font-size:13.5px}
+.shot{border-radius:16px;border:1px solid var(--line);overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.45);background:var(--panel)}
+.shot img{display:block;width:100%;height:auto}
+section{padding:46px 0}
+h2{font-size:28px;margin:0 0 8px;letter-spacing:-.01em}
+.sub{color:var(--mut);margin:0 0 26px;max-width:46em}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.card{background:linear-gradient(180deg,rgba(255,255,255,.03),transparent),var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px}
+.card h3{margin:0 0 6px;font-size:16.5px}
+.card p{margin:0;color:#b6c1d6;font-size:14.5px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:center}
+.list{margin:0;padding-left:20px;color:#c3cde0}
+.list li{margin:6px 0}
+.steps{counter-reset:s;display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.step{position:relative;padding:20px 18px 18px 26px;border-left:2px solid var(--line)}
+.step:before{counter-increment:s;content:counter(s);position:absolute;left:-14px;top:16px;width:26px;height:26px;border-radius:50%;background:var(--bg);border:2px solid var(--cyan);
+  display:grid;place-items:center;font-size:12px;font-weight:800;color:var(--cyan)}
+.step h3{margin:0 0 4px;font-size:15.5px}
+.step p{margin:0;color:#b6c1d6;font-size:14px}
+.warn{border:1px solid rgba(245,165,36,.4);background:rgba(245,165,36,.06);border-radius:14px;padding:18px 20px;color:#f3dcae}
+.warn b{color:var(--amber)}
+footer{border-top:1px solid var(--line);margin-top:30px;padding:26px 0 40px;color:var(--mut);font-size:13px}
+footer p{margin:6px 0}
+@media (max-width:900px){.hero,.pair{grid-template-columns:1fr}.grid{grid-template-columns:1fr 1fr}.steps{grid-template-columns:1fr 1fr}}
+@media (max-width:560px){.grid,.steps{grid-template-columns:1fr}nav{display:none}}
+.betabar{background:linear-gradient(90deg,rgba(124,58,237,.35),rgba(34,211,238,.25));color:#e6fbff;text-align:center;font-size:14px;padding:9px 16px;border-bottom:1px solid rgba(255,255,255,.08)}
+.brand .beta{margin-left:8px;font-size:10px;letter-spacing:.14em;font-weight:700;color:#22D3EE;border:1px solid #22D3EE;border-radius:5px;padding:1px 6px;vertical-align:middle}
+</style>
+</head>
+<body>
+<div class="betabar">Vektor is in <b>beta testing</b>. It works, but it's still being tested, so expect bugs and keep your rig's emergency stop in reach.</div>
+<div class="wrap">
+  <header>
+    <a class="brand" href="#"><img src="img/vektor.svg" alt=""><b>VEKTOR</b><span class="beta">BETA</span></a>
+    <nav><a href="#features">Features</a><a href="#rigs">Rigs and games</a><a href="#install">Install</a><a href="https://github.com/anwarokhan/vektor">Source</a></nav>
+  </header>
+
+  <div class="hero">
+    <div>
+      <h1>Motion for your <span>DIY sim rig</span>, free.</h1>
+      <p class="lead">Vektor reads what your car or plane is doing in the game and moves your rig to match. It runs SFX-100 style 4DOF rigs and rotary 6DOF platforms, shows your own rig moving on screen before you ever arm it, and costs nothing.</p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/anwarokhan/vektor/releases/latest/download/Vektor-Setup.exe">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+          Download for Windows</a>
+        <a class="btn ghost" href="https://github.com/anwarokhan/vektor/releases">All versions</a>
+      </div>
+      <p class="small">Version 0.9.0 beta · Windows 10 and 11, 64-bit · free for personal use</p>
+    </div>
+    <div class="shot"><img src="img/drive.jpg" alt="Vektor's Drive page: a 4DOF rig drawn to scale, following a replayed lap, with g-forces and axis meters" width="1440" height="900"></div>
+  </div>
+
+  <section id="features">
+    <h2>What it does</h2>
+    <p class="sub">I started Vektor to run my own rig without paid motion software, and kept going until it did everything I wanted. Most of it is about seeing what your rig will do before it does it.</p>
+    <div class="grid">
+      <div class="card"><h3>Your rig, on screen</h3><p>A true-scale model of your frame, actuators, seat and wheel follows the game live. Switch between real movement and a scaled view that makes small moves easy to see.</p></div>
+      <div class="card"><h3>Import your CAD</h3><p>Drop in a STEP file of your rig from Fusion, SolidWorks, Onshape, Inventor or FreeCAD and Vektor works out the geometry, the actuators and where your seat sits.</p></div>
+      <div class="card"><h3>Styles sized to your rig</h3><p>About twenty ways a game can feel, from Comfort to Rally gravel, each fitted to the stroke your rig actually has so it never runs out of travel.</p></div>
+      <div class="card"><h3>Safety first</h3><p>Nothing moves until you arm it. STOP and Esc park the rig at once, motion fades in and out, and the rig parks itself when the game goes quiet.</p></div>
+      <div class="card"><h3>HUD and stream view</h3><p>A small panel over your game shows the rig and your g-forces. A transparent version drops straight into OBS for viewers.</p></div>
+      <div class="card"><h3>Sessions and replays</h3><p>Record a drive, replay it on any rig, and see your hardest braking and cornering. A made-up demo lap lets you try it with no game running.</p></div>
+    </div>
+  </section>
+
+  <section id="rigs">
+    <div class="pair">
+      <div>
+        <h2>Rigs and games</h2>
+        <ul class="list">
+          <li><b>4DOF:</b> four SFX-100 style linear actuators on an ESP32 controller (heave, pitch and roll).</li>
+          <li><b>6DOF:</b> rotary Stewart platforms on the stock open-source 6DOF controller firmware.</li>
+          <li><b>Games:</b> Assetto Corsa, Assetto Corsa Competizione, DiRT Rally 2.0, EA SPORTS WRC, F1 25, Ace Combat 7 and Ace Combat 8, with more on the way.</li>
+          <li>Several rigs saved side by side, with one marked as your default.</li>
+        </ul>
+      </div>
+      <div class="shot"><img src="img/rig-6dof.jpg" alt="A rotary 6DOF platform drawn by Vektor" loading="lazy"></div>
+    </div>
+  </section>
+
+  <section id="install">
+    <h2>Installing</h2>
+    <p class="sub">It installs like any other Windows program and shows up in Settings › Apps, so you can remove it from there too.</p>
+    <div class="steps">
+      <div class="step"><h3>Download</h3><p>Get <b>Vektor-Setup.exe</b> with the button above.</p></div>
+      <div class="step"><h3>Run it</h3><p>If Windows says it protected your PC, click <b>More info</b>, then <b>Run anyway</b>. This version isn't code-signed yet.</p></div>
+      <div class="step"><h3>Pick your options</h3><p>Desktop shortcut, and whether Vektor starts with Windows and waits in the tray.</p></div>
+      <div class="step"><h3>Set up your rig</h3><p>Open the Rig page, enter or import your rig, and watch it move with the demo lap before you arm anything.</p></div>
+    </div>
+    <p class="small" style="margin-top:18px">Your settings, rigs and recordings live in %APPDATA%\Vektor and stay there if you uninstall.</p>
+  </section>
+
+  <section id="licence">
+    <h2>Free for personal use</h2>
+    <p class="sub">Vektor is free to download and use on your own rig. Please don't sell it, use it in a paid business, or re-upload it anywhere else. If you want to share it, send people a link to this page so they always get the latest beta. The source code is public so you can see exactly what it sends to your rig. The full terms are in the <a href="https://github.com/anwarokhan/vektor/blob/main/LICENSE.txt">licence</a>.</p>
+  </section>
+
+  <section>
+    <div class="warn"><b>Beta, and motion rigs are powerful machines.</b> Keep your hand near STOP the first few times, test with the demo lap at low intensity, and keep people and pets clear of the frame. Vektor is provided as is, with no warranty.</div>
+  </section>
+
+  <footer>
+    <p>Made by Anwar Khan · <a href="https://anwarokhan.github.io">anwarokhan.github.io</a></p>
+    <p>6DOF support works with the open-source rotary Stewart controller by <a href="https://github.com/knaufinator/6DOF-Rotary-Stewart-Motion-Simulator">Christopher Knauf (knaufinator)</a>.</p>
+    <p>Vektor is an independent, free project. It isn't affiliated with or endorsed by any game developer or publisher, or by Valve, Epic Games, Microsoft or GOG. Game names are trademarks of their owners and are used only to say which games Vektor works with.</p>
+  </footer>
+</div>
+</body>
+</html>

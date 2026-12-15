@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="vektor">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vektor HUD</title>
+<link rel="stylesheet" href="themes.css">
+<link rel="stylesheet" href="overlay.css">
+</head>
+<body>
+<main class="ov" id="ov">
+  <div class="ov-head"><div class="ov-tag" id="ovTag"></div><div class="ov-grip" id="ovGrip">Drag to move</div><div class="ov-mark">VEKTOR</div></div>
+  <div class="ov-rig" id="ovRigBox"><canvas id="ovRig" role="img" aria-label="The rig, moving as Vektor drives it"></canvas></div>
+  <div class="ov-vals" id="ovVals"></div>
+</main>
+<script src="rigmath.js"></script>
+<script src="rigview.js"></script>
+<script src="values.js"></script>
+<script src="overlay.js"></script>
+</body>
+</html>

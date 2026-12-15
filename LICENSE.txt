@@ -1,0 +1,62 @@
+Vektor Personal Use Licence (beta)
+
+Copyright (c) 2026 Anwar Khan. All rights reserved.
+
+This licence covers Vektor: the program, its installer, its source code and its own artwork
+("the Software"). It does not cover the parts listed in THIRD_PARTY.md, which keep their own
+licences. In particular, everything in the firmware/ folder is under the MIT licence in
+firmware/LICENSE.txt, and nothing here limits what that licence allows.
+
+1. What you may do
+
+   Free of charge, you may download, install and use the Software for your own personal,
+   non-commercial purposes. You may read the source code and change it for your own use on
+   your own computers.
+
+2. What you may not do
+
+   a. Commercial use. You may not sell the Software, charge for access to it, rent it, include
+      it in a product or service that is sold, or use it to run a business (for example paid
+      simulator sessions, rig rentals, or rigs sold with Vektor installed).
+
+   b. Redistribution. You may not share copies of the Software or of any version you have
+      changed, whether as source code, a program, an installer or part of another package,
+      and you may not host it for download anywhere else. Point people to the official
+      download instead: https://anwarokhan.github.io/vektor
+
+      Forking this repository on GitHub is allowed only as far as GitHub's Terms of Service
+      require, and only to suggest changes back to this project.
+
+   c. You may not remove or change the copyright, licence or credit notices.
+
+3. Contributions
+
+   If you send changes back to this project (for example as a pull request), you agree that
+   Anwar Khan may use, change and publish them as part of Vektor under any licence.
+
+4. Beta software and safety
+
+   The Software is a beta. It is still being tested and will have bugs. Motion rigs are
+   powerful machines that can injure people and damage property. Use the Software only with an
+   emergency stop that cuts power to the drives within reach, and at your own risk.
+
+5. No warranty
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+   INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR
+   PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY CLAIM, DAMAGES,
+   INJURY OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+6. Ending
+
+   If you break these terms, your permission to use the Software ends and you must delete your
+   copies.
+
+7. Other uses
+
+   For anything this licence doesn't allow, ask: open an issue at
+   https://github.com/anwarokhan/vektor/issues
+
+Game names, logos and pictures belong to their publishers. Vektor isn't affiliated with or
+endorsed by any of them. See vektor/ui/assets/games/CREDITS.md.

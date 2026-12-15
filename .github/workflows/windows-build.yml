@@ -1,0 +1,138 @@
+# Builds the Windows app and installer: Vektor.exe (PyInstaller) and Vektor-Setup-<version>.exe (Inno Setup).
+# Runs on demand (Actions > Windows build > Run workflow) and on every tag like v0.9.0, which also publishes
+# a GitHub release with the installer attached. Signing runs only when the Azure Artifact Signing secrets exist.
+name: Windows build
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Unit tests
+        run: python -B -m unittest discover -s tests
+        env: { PYTHONDONTWRITEBYTECODE: "1" }
+
+  windows:
+    needs: tests
+    runs-on: windows-latest
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+      SIGN: ${{ secrets.AZURE_CLIENT_ID != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Version
+        id: v
+        shell: pwsh
+        run: |
+          $v = (Select-String -Path vektor/__init__.py -Pattern '__version__ = "(.+)"').Matches[0].Groups[1].Value
+          "version=$v" >> $env:GITHUB_OUTPUT
+      - name: Build Vektor.exe
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "pyinstaller>=6,<7" -r requirements.txt pillow
+          pyinstaller packaging/vektor.spec --noconfirm
+      - name: Smoke test the built app (no window, no tray, offline)
+        shell: pwsh
+        run: |
+          $env:VEKTOR_HOME = Join-Path $env:RUNNER_TEMP "vk-home"
+          $env:VEKTOR_OFFLINE = "1"
+          $p = Start-Process dist\Vektor\Vektor.exe -ArgumentList "--no-window","--no-tray","--port","47555" -PassThru
+          $ok = $false
+          for ($i = 0; $i -lt 40 -and -not $ok; $i++) {
+            Start-Sleep -Milliseconds 500
+            try { $m = Invoke-RestMethod http://127.0.0.1:47555/api/meta; $ok = $m.version -eq "${{ steps.v.outputs.version }}" } catch {}
+          }
+          if (-not $ok) { Stop-Process $p -Force; throw "Vektor.exe did not start" }
+          $s = Invoke-RestMethod "http://127.0.0.1:47555/api/styles?game=ac"
+          if (-not $s.styles) { throw "the style helper (vektor-cli.exe) failed" }
+          dist\Vektor\Vektor.exe --quit
+          Start-Sleep 2
+          if (-not $p.HasExited) { Stop-Process $p -Force; throw "Vektor.exe --quit did not close it" }
+      - name: Check Vektor's own windows (main window, hide to tray, HUD, quit)
+        run: python tools/win_gui_check.py gui-check
+      - name: Keep the window screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gui-check
+          path: gui-check
+          if-no-files-found: ignore
+      - name: Sign the programs
+        if: env.SIGN == 'true'
+        uses: azure/trusted-signing-action@v0
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          endpoint: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
+          trusted-signing-account-name: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ secrets.AZURE_CERT_PROFILE }}
+          files-folder: dist/Vektor
+          files-folder-filter: exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          # Microsoft's WebView2 bootstrapper (redistributable): installs the runtime on the rare PC without it
+          New-Item -ItemType Directory -Force packaging\build | Out-Null
+          Invoke-WebRequest "https://go.microsoft.com/fwlink/p/?LinkId=2124703" -OutFile packaging\build\MicrosoftEdgeWebview2Setup.exe
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) {
+            $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+            if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          }
+          $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
+          if (-not $iscc) { $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
+          & $iscc "/DAppVersion=${{ steps.v.outputs.version }}" packaging\vektor.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
+      - name: Sign the installer
+        if: env.SIGN == 'true'
+        uses: azure/trusted-signing-action@v0
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          endpoint: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
+          trusted-signing-account-name: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ secrets.AZURE_CERT_PROFILE }}
+          files-folder: dist
+          files-folder-filter: exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+      - name: Checksum
+        shell: pwsh
+        run: |
+          # a copy without the version in its name, so the website can always link to the latest one
+          Copy-Item "dist\Vektor-Setup-${{ steps.v.outputs.version }}.exe" dist\Vektor-Setup.exe
+          Get-ChildItem dist\Vektor-Setup*.exe | ForEach-Object {
+            "$((Get-FileHash $_ -Algorithm SHA256).Hash.ToLower())  $($_.Name)" | Out-File -Encoding ascii "$($_.FullName).sha256"
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Vektor-Setup-${{ steps.v.outputs.version }}
+          path: |
+            dist/Vektor-Setup-*.exe
+            dist/Vektor-Setup-*.exe.sha256
+      - name: Publish the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/Vektor-Setup*.exe
+            dist/Vektor-Setup*.exe.sha256
+          generate_release_notes: true
+          name: Vektor ${{ steps.v.outputs.version }} beta

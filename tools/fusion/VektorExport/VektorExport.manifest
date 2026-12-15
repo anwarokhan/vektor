@@ -1,0 +1,8 @@
+{
+  "autodeskProduct": "Fusion360",
+  "type": "script",
+  "author": "AKDESIGNS",
+  "description": {"": "Export the rig assembly for Vektor: every part's placement and size, plus joint positions."},
+  "supportedOS": "windows|mac",
+  "editEnabled": true
+}
