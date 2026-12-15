@@ -507,9 +507,9 @@ function frame() {
       if (window.Dash) Dash.tick();
     } else if (page === "tune") {
       drawScope($("#scopeTune"), [
-        { data: hist.out[tuneAxis], color: TC.acc2, width: 1.4, fill: true },
+        { data: hist.out[tuneAxis], color: TC.axes.pitch, width: 1.4, fill: true },
         { data: hist.inp[tuneAxis], color: TC.input, width: 1.5, dash: [6, 5] },
-        { data: hist.pose[tuneAxis], color: TC.acc, width: 2.6, glow: true },
+        { data: hist.pose[tuneAxis], color: TC.axes.surge, width: 2.6, glow: true },
       ], 1.3);
       tuneLive();
     } else if (page === "games") renderGames(false);

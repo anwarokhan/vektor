@@ -20,8 +20,11 @@ NOT_READABLE = {
     ".f3d": "Fusion archives (.f3d) can only be opened by Fusion. In Fusion, use File → Export → STEP, or run "
             "Vektor's exporter (Utilities → Scripts and Add-Ins → VektorExport), then import that file.",
     ".f3z": "Fusion archives can only be opened by Fusion. Export a STEP file from Fusion and import that.",
-    ".sldasm": "SolidWorks assemblies can only be opened by SolidWorks. Use File → Save As → STEP AP214 (*.step), then import that.",
-    ".sldprt": "That's a single SolidWorks part. Save the whole rig assembly as STEP AP214 (*.step) and import that.",
+    ".sldasm": "SolidWorks files can only be read by CAD programs. Turn the assembly into one STEP file and import "
+               "that: in SolidWorks, File → Save As → STEP AP214 (*.step); without SolidWorks, upload the whole unzipped "
+               "folder to Fusion (Data panel → Upload, pick every file) or Onshape, open the .SLDASM, then export STEP.",
+    ".sldprt": "That's a single SolidWorks part. Open the rig's assembly (the .SLDASM in the same folder) in SolidWorks, "
+               "Fusion or Onshape, export it as one STEP file and import that.",
     ".iam": "Inventor assemblies need Inventor. Export as STEP (*.stp) and import that.",
     ".ipt": "That's a single Inventor part. Export the rig assembly as STEP and import that.",
     ".catproduct": "CATIA products need CATIA. Export as STEP and import that.",

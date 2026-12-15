@@ -79,8 +79,13 @@ def _block(t):
               "rig-frame": _hex(tuple(a * 0.7 + b * 0.3 for a, b in zip(_rgb(c["line"]), _rgb(c["line2"])))),
               "rig-chrome": _hex(tuple(a * 0.75 + b * 0.25 for a, b in zip(_rgb(c["text"]), _rgb(c["mut"])))),
               "rig-seat": _hex(tuple(a * 0.6 + b * 0.4 for a, b in zip(_rgb(c["panel2"]), _rgb(c["line2"])))),
-              "c-surge": "#7DD3FC", "c-sway": "#F9A8D4", "c-heave": "#C4B5FD", "c-pitch": c["acc"], "c-roll": c["acc2"], "c-yaw": "#FDBA74",
               "c-input": c["mut"]})
+    # Each axis has its own hue in every theme (not the theme's accents, which are often two shades of one
+    # colour): blue, pink, violet, amber, green and orange-red, deeper on light backgrounds so they still read.
+    light = sum(_rgb(c["bg"])) / 3 > 140
+    v.update(dict(zip(("c-surge", "c-sway", "c-heave", "c-pitch", "c-roll", "c-yaw"),
+                      ("#2563EB", "#DB2777", "#7C3AED", "#B45309", "#059669", "#EA580C") if light else
+                      ("#60A5FA", "#F472B6", "#A78BFA", "#FBBF24", "#34D399", "#FF7A45"))))
     for k in ("bg", "bg2", "panel", "panel2", "text", "acc", "acc2", "ok", "warn", "danger"):
         v[k + "-rgb"] = ",".join(str(x) for x in _rgb(v[k]))
     return ";".join(f"--{k}:{val}" for k, val in v.items())

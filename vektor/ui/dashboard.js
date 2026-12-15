@@ -155,8 +155,8 @@
     if (tl.length < 2) return;
     const T = tl[tl.length - 1][0] || 1, ix = k => cols.indexOf(k);
     const series = [["speed", TC.text, x => x / Math.max(1, Math.max(...tl.map(r => r[ix("speed")])))],
-      ["surge_g", TC.axes.pitch, x => x / 2], ["sway_g", TC.axes.roll, x => x / 2],
-      ["pitch", TC.acc2, x => x / Math.max(0.1, Math.max(...tl.map(r => Math.abs(r[ix("pitch")]))))]];
+      ["surge_g", TC.axes.surge, x => x / 2], ["sway_g", TC.axes.sway, x => x / 2],
+      ["pitch", TC.axes.pitch, x => x / Math.max(0.1, Math.max(...tl.map(r => Math.abs(r[ix("pitch")]))))]];
     g.strokeStyle = TC.line2; g.globalAlpha = 0.5; g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.stroke(); g.globalAlpha = 1;
     for (const [k, col, scale] of series) {
       const j = ix(k);
@@ -164,8 +164,8 @@
       tl.forEach((r, i) => { const x = r[0] / T * w, y = h / 2 - Math.max(-1, Math.min(1, scale(r[j]))) * (h / 2 - 6); i ? g.lineTo(x, y) : g.moveTo(x, y); });
       g.stroke();
     }
-    $("#sdLegend").innerHTML = `<span><i style="background:${TC.text}"></i>Speed</span><span><i style="background:${TC.axes.pitch}"></i>Longitudinal g</span>`
-      + `<span><i style="background:${TC.axes.roll}"></i>Lateral g</span><span><i style="background:${TC.acc2}"></i>Rig pitch</span>`;
+    $("#sdLegend").innerHTML = `<span><i style="background:${TC.text}"></i>Speed</span><span><i style="background:${TC.axes.surge}"></i>Longitudinal g</span>`
+      + `<span><i style="background:${TC.axes.sway}"></i>Lateral g</span><span><i style="background:${TC.axes.pitch}"></i>Rig pitch</span>`;
   }
 
   /* ---------------- HUD and stream view */

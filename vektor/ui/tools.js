@@ -150,7 +150,7 @@
     g.clearRect(0, 0, w, h);
     const X = x => 4 + x / T * (w - 8), Y = v => mid - Math.max(-1.1, Math.min(1.1, v)) * (h / 2 - 8);
     g.strokeStyle = TC.line2; g.globalAlpha = 0.6; g.beginPath(); g.moveTo(0, mid); g.lineTo(w, mid); g.stroke(); g.globalAlpha = 1;
-    const cols = [TC.acc, TC.acc2 && TC.acc2 !== TC.acc ? TC.acc2 : "#f5a524"];
+    const cols = [TC.axes.surge, TC.axes.pitch];          // blue and amber: two runs that never look alike
     d.runs.forEach((r, k) => {
       const v = r.out[ghAxis]; if (!v) return;
       g.strokeStyle = cols[k]; g.lineWidth = k ? 1.3 : 1.8; g.globalAlpha = k ? 0.95 : 0.8; g.beginPath();

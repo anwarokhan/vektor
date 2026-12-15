@@ -342,8 +342,8 @@ header.top::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height
 .brand{position:relative}
 .brand::after{content:"";position:absolute;left:8px;right:8px;bottom:10px;height:2px;background:var(--stripe);opacity:.55;border-radius:2px}
 .legend .lg-input{background:var(--c-input)}
-.legend .lg-cue{background:var(--acc)}
-.legend .lg-out{background:var(--acc2)}
+.legend .lg-cue{background:var(--c-surge)}
+.legend .lg-out{background:var(--c-pitch)}
 .theme-gallery{display:flex;flex-direction:column;gap:12px}
 .theme-group h4{margin:2px 0 8px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--mut);font-weight:650}
 .theme-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px}
@@ -580,8 +580,8 @@ a.btnlike{display:inline-flex;align-items:center;text-decoration:none}
 /* live response legend: the swatches show the same line styles as the chart, so they read without colour */
 .legend i{width:22px}
 .legend .lg-input{height:2px;border-radius:0;background:repeating-linear-gradient(90deg,var(--c-input) 0 6px,transparent 6px 10px)}
-.legend .lg-cue{height:4px;background:var(--acc);box-shadow:0 0 6px var(--acc)}
-.legend .lg-out{height:10px;border-radius:2px 2px 0 0;background:linear-gradient(var(--acc2) 0 2px,color-mix(in srgb,var(--acc2) 22%,transparent) 2px)}
+.legend .lg-cue{height:4px;background:var(--c-surge);box-shadow:0 0 6px var(--c-surge)}
+.legend .lg-out{height:10px;border-radius:2px 2px 0 0;background:linear-gradient(var(--c-pitch) 0 2px,color-mix(in srgb,var(--c-pitch) 22%,transparent) 2px)}
 @media (prefers-reduced-motion:reduce){.top .state-pill.live::before{animation:none}}
 .game-chip>div{min-width:0}
 .top-mid,.armgroup,.top .btn.stop{flex:none}
