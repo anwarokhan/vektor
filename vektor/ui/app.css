@@ -468,10 +468,20 @@ header.top::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height
 .dash-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:-4px 0 12px}
 .dash-tray{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:-4px 0 12px;padding:9px 12px;border:1px dashed rgba(var(--acc-rgb),.45);border-radius:11px}
 .grid.drive{grid-auto-flow:row dense}
-.dash-ctl{position:absolute;top:10px;right:10px;display:flex;gap:4px;z-index:5;padding:3px;border-radius:9px;background:var(--bg2);border:1px solid rgba(var(--acc-rgb),.5);box-shadow:0 6px 18px -8px rgba(0,0,0,.8)}
 .ghost.tiny{padding:3px 8px;font-size:13px;min-width:26px}
-#dash.editing .panel{outline:1px dashed rgba(var(--acc-rgb),.45);outline-offset:3px}
-#dash.editing .panel-h .hint{visibility:hidden}
+.tray-sep{width:1px;height:18px;background:var(--line);margin:0 4px}
+/* customizing: each widget gets an edit strip on top; its content dims and stops taking clicks */
+#dash.editing .panel{outline:1px dashed rgba(var(--acc-rgb),.4);outline-offset:3px}
+#dash.editing .panel > .panel-h{display:none}
+#dash.editing .panel > :not(.dash-edit):not(.vals-pick){opacity:.45;pointer-events:none;user-select:none}
+.dash-edit{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:-6px -8px 12px;padding:6px 8px;border-radius:10px;background:var(--bg2);border:1px solid rgba(var(--acc-rgb),.35)}
+.dash-handle{display:inline-flex;align-items:center;gap:9px;background:none;border:0;color:var(--text);font:inherit;font-weight:600;font-size:13px;padding:5px 8px;border-radius:8px;cursor:grab;touch-action:none}
+.dash-handle:hover{background:rgba(var(--acc-rgb),.12)}
+.dash-handle:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.dash-handle .grip{width:10px;height:16px;background:radial-gradient(circle,var(--mut) 1.3px,transparent 1.6px) 0 0/5px 5.4px}
+.dash-size button{padding:4px 10px;font-size:12px}
+#dash .panel.dragging{outline:2px solid var(--acc);outline-offset:3px;box-shadow:0 24px 50px -20px rgba(0,0,0,.9);z-index:6}
+body.dash-dragging,body.dash-dragging .dash-handle{cursor:grabbing!important;user-select:none}
 .sess-head{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:10px}
 .sess-head span{color:var(--mut);font-size:12.5px}
 .sess-tiles,.vals{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px}
@@ -516,18 +526,32 @@ a.btnlike{display:inline-flex;align-items:center;text-decoration:none}
 .gh-stats th,.gh-stats td{padding:5px 14px 5px 0;text-align:left;border-bottom:1px solid var(--line)}
 .gh-stats td:not(:first-child){font-family:var(--mono,monospace)}
 .wz-steps{display:flex;gap:6px;list-style:none;padding:0;margin:4px 0 14px;counter-reset:wz}
-.wz-steps li{flex:1;padding:6px 10px;border-radius:8px;border:1px solid var(--line);color:var(--mut);font-size:13px;counter-increment:wz}
+.wz-steps li{flex:1;padding:7px 10px;border-radius:8px;border:1px solid var(--line);color:var(--dim);font-size:13px;counter-increment:wz;opacity:.7}
 .wz-steps li::before{content:counter(wz) ". "}
-.wz-steps li.on{border-color:var(--cyan);color:var(--text)}
+.wz-steps li.done{opacity:1;color:var(--ok);border-color:rgba(var(--ok-rgb),.55);background:rgba(var(--ok-rgb),.1)}
+.wz-steps li.done::before{content:"✓ "}
+.wz-steps li.on{opacity:1;color:var(--acc-ink);background:var(--acc);border-color:var(--acc);font-weight:650}
 .wz-body{min-height:220px}
-.wz-checks{list-style:none;padding:0;margin:8px 0}
-.wz-checks li{display:flex;gap:10px;align-items:flex-start;padding:6px 0;border-bottom:1px solid var(--line)}
-.wz-checks li i{font-style:normal;font-weight:800;width:18px;text-align:center}
-.wz-checks li.ok i{color:var(--ok)}.wz-checks li.warn i{color:var(--warn)}.wz-checks li.bad i{color:var(--danger)}
+.wz-view{position:relative;height:280px;margin:0 0 10px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:radial-gradient(ellipse at 50% 70%,rgba(var(--acc-rgb),.07),transparent 65%)}
+.wz-view canvas{position:absolute;inset:0;width:100%;height:100%}
+@media (max-height:760px){.wz-view{height:200px}}
+.wz-checks{list-style:none;padding:0;margin:8px 0;display:grid;gap:6px}
+/* each line gets its own fill, edge and badge, so a pass, a warning and a problem never look alike */
+.wz-checks li{display:flex;gap:12px;align-items:center;padding:8px 12px;border-radius:9px;border:1px solid var(--line);border-left-width:4px}
+.wz-checks li i{flex:none;font-style:normal;font-weight:800;font-size:12px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;color:#0b0f14}
+.wz-checks li.ok{border-color:rgba(var(--ok-rgb),.35);border-left-color:var(--ok);background:rgba(var(--ok-rgb),.07)}
+.wz-checks li.ok i{background:var(--ok)}
+.wz-checks li.warn{border-color:rgba(var(--warn-rgb),.45);border-left-color:var(--warn);background:rgba(var(--warn-rgb),.1)}
+.wz-checks li.warn i{background:var(--warn)}
+.wz-checks li.bad{border-color:rgba(var(--danger-rgb),.5);border-left-color:var(--danger);background:rgba(var(--danger-rgb),.12)}
+.wz-checks li.bad i{background:var(--danger);color:#fff}
 .wz-dirs{display:grid;gap:6px;margin:8px 0}
-.wz-dir{display:grid;grid-template-columns:70px 1fr auto auto auto;gap:8px;align-items:center;padding:6px 8px;border:1px solid var(--line);border-radius:8px}
+.wz-dir{display:grid;grid-template-columns:70px 1fr auto auto auto;gap:8px;align-items:center;padding:6px 8px;border:1px solid var(--line);border-left-width:4px;border-radius:8px}
 .wz-dir span{color:var(--mut);font-size:13px}
-.wz-dir.ok{border-color:rgba(var(--ok-rgb),.6)}.wz-dir.bad{border-color:rgba(var(--danger-rgb),.6)}
+.wz-dir.ok{border-color:rgba(var(--ok-rgb),.4);border-left-color:var(--ok);background:rgba(var(--ok-rgb),.08)}
+.wz-dir.ok b{color:var(--ok)}
+.wz-dir.bad{border-color:rgba(var(--danger-rgb),.5);border-left-color:var(--danger);background:rgba(var(--danger-rgb),.12)}
+.wz-dir.bad b{color:var(--danger)}
 .wz-nav{justify-content:flex-end;margin-top:12px}
 @media (max-width:760px){.wz-dir{grid-template-columns:1fr 1fr}}
 

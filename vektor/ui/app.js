@@ -456,7 +456,7 @@ function drawRig(id, draft) {
   v.setRig(rigCfg(draft));
   const f = vizFrame();
   const axes = S.rig.axes || AXES;
-  f.highlight = id === "rigCanvas" ? hoverAxis : (testAxis !== "all" ? testAxis : null);
+  f.highlight = id === "rigCanvas" ? hoverAxis : id === "wizCanvas" ? (S.test && S.test.axis) || (demo.on && demo.axis !== "all" ? demo.axis : null) : (testAxis !== "all" ? testAxis : null);
   f.g = liveG();
   if (f.highlight && !axes.includes(f.highlight)) f.highlight = null;
   v.setFrame(f);
@@ -516,6 +516,8 @@ function frame() {
     else if (page === "rig") { renderRig(); drawRig("rigCanvas2", rigDraft()); }
     else if (page === "rec") renderRecState();
     else if (page === "settings") renderSettings();
+    // the setup wizard's own view, so Show me can be watched without closing the wizard
+    if (!$("#wizModal").classList.contains("hidden") && !$("#wizView").classList.contains("hidden")) drawRig("wizCanvas");
   }
   requestAnimationFrame(frame);
 }

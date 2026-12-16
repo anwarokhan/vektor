@@ -22,6 +22,7 @@
     clearTimeout(saveT);
     saveT = setTimeout(() => post("/api/ui", { dashboard: cfg }).catch(e => toast(e.message, "error")), 300);
   }
+  const SIZES = [["normal", "Normal"], ["wide", "Full width"], ["big", "Large"]];
   function apply() {
     const box = $("#dash");
     for (const id of cfg.order) { const p = box.querySelector(`:scope > [data-w="${id}"]`); if (p) box.append(p); }
@@ -30,26 +31,24 @@
       p.classList.toggle("hidden", cfg.hidden.includes(id));
       p.classList.toggle("hero", size === "big");
       p.classList.toggle("wide", size === "wide");
-      p.querySelector(".dash-ctl")?.remove();
-      if (editing) {
-        const i = cfg.order.indexOf(id);
-        const b = (txt, label, fn, dis) => el("button", { type: "button", class: "ghost tiny", "aria-label": `${label}: ${NAMES[id]}`, title: label, disabled: dis, onclick: fn }, txt);
-        p.append(el("div", { class: "dash-ctl" },
-          b("←", "Move earlier", () => move(id, -1), i === 0),
-          b("→", "Move later", () => move(id, 1), i === cfg.order.length - 1),
-          b("⤢", `Size: ${size} (click to change)`, () => { cfg.size[id] = SIZE_NEXT[size]; changed(); }),
-          b("✕", "Hide", () => { cfg.hidden.push(id); changed(); })));
-      }
+      p.querySelector(".dash-edit")?.remove();
+      if (editing) p.prepend(editBar(id, size));
     }
-    $("#dash").classList.toggle("editing", editing);
+    box.classList.toggle("editing", editing);
     const tray = $("#dashTray");
     tray.classList.toggle("hidden", !editing);
     tray.innerHTML = "";
     if (editing) {
-      tray.append(el("span", { class: "hint" }, cfg.hidden.length ? "Add back:" : "Every widget is showing. Use the arrows to move them, ⤢ to resize, ✕ to hide."));
-      for (const id of cfg.hidden) tray.append(el("button", { type: "button", class: "chip", onclick: () => { cfg.hidden = cfg.hidden.filter(x => x !== id); changed(); } }, "+ " + NAMES[id]));
+      tray.append(el("span", { class: "hint" }, "Drag a widget by its handle to move it, pick its size, or hide it."));
+      if (cfg.hidden.length) {
+        tray.append(el("span", { class: "tray-sep" }), el("span", { class: "hint" }, "Hidden:"));
+        for (const id of cfg.hidden) tray.append(el("button", { type: "button", class: "chip", title: `Show ${NAMES[id]} again`,
+          onclick: () => { cfg.hidden = cfg.hidden.filter(x => x !== id); changed(); } }, "+ " + NAMES[id]));
+      }
     }
     $("#dashEdit").textContent = editing ? "Done" : "Customize";
+    $("#dashEdit").classList.toggle("btn", editing); $("#dashEdit").classList.toggle("small", editing);
+    $("#dashEdit").classList.toggle("ghost", !editing);
     $("#dashEdit").setAttribute("aria-pressed", String(editing));
     $("#dashReset").classList.toggle("hidden", !editing);
     picker();
@@ -57,10 +56,59 @@
     resizeCanvases();
     for (const k in rigViews) rigViews[k].dirty = true;
   }
+  // the bar each widget gets while customizing: handle, size and hide, in its own strip above the content
+  function editBar(id, size) {
+    const handle = el("button", { type: "button", class: "dash-handle", title: "Drag to move. Arrow keys move it too.",
+      "aria-label": `Move ${NAMES[id]}. Drag, or use the arrow keys.` }, el("span", { class: "grip", "aria-hidden": "true" }), NAMES[id]);
+    handle.addEventListener("pointerdown", e => startDrag(e, id, handle));
+    handle.addEventListener("keydown", e => {
+      const d = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
+      if (!d) return;
+      e.preventDefault(); move(id, d);
+      $(`#dash > [data-w="${id}"] .dash-handle`)?.focus();
+    });
+    const seg = el("div", { class: "seg dash-size", role: "group", "aria-label": `Size of ${NAMES[id]}` },
+      ...SIZES.map(([k, label]) => el("button", { type: "button", class: k === size ? "on" : "", "aria-pressed": String(k === size),
+        onclick: () => { if (k !== size) { cfg.size[id] = k; changed(); } } }, label)));
+    const hide = el("button", { type: "button", class: "ghost tiny", title: `Hide ${NAMES[id]}`,
+      onclick: () => { cfg.hidden.push(id); changed(); } }, "Hide");
+    return el("div", { class: "dash-edit" }, handle, el("div", { class: "inline" }, seg, hide));
+  }
+  // drag to reorder: the widget moves in the grid as you drag, and the order is saved when you let go
+  let drag = null;
+  function startDrag(e, id, handle) {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const panel = handle.closest("[data-w]");
+    drag = { id, panel, x: e.clientX, y: e.clientY, moved: false };
+    // listen on the window: moving the widget in the grid re-inserts the handle, which drops pointer capture
+    const onMove = ev => {
+      if (!drag) return;
+      if (!drag.moved && Math.hypot(ev.clientX - drag.x, ev.clientY - drag.y) < 6) return;
+      if (!drag.moved) { drag.moved = true; panel.classList.add("dragging"); document.body.classList.add("dash-dragging"); }
+      const under = document.elementsFromPoint(ev.clientX, ev.clientY).map(n => n.closest && n.closest("#dash > [data-w]")).find(n => n && n !== panel);
+      if (!under) return;
+      const r = under.getBoundingClientRect(), wideish = r.width > $("#dash").clientWidth * 0.7;
+      const after = wideish ? ev.clientY > r.top + r.height / 2 : ev.clientX > r.left + r.width / 2;
+      const ref = after ? under.nextElementSibling : under;
+      if (ref !== panel && panel.nextElementSibling !== ref) { $("#dash").insertBefore(panel, ref); resizeCanvases(); }
+    };
+    const onUp = () => {
+      removeEventListener("pointermove", onMove); removeEventListener("pointerup", onUp); removeEventListener("pointercancel", onUp);
+      panel.classList.remove("dragging"); document.body.classList.remove("dash-dragging");
+      const was = drag && drag.moved; drag = null;
+      if (!was) return;
+      const order = $$("#dash > [data-w]").map(p => p.dataset.w);
+      if (JSON.stringify(order) !== JSON.stringify(cfg.order)) { cfg.order = order; changed(); }
+    };
+    addEventListener("pointermove", onMove); addEventListener("pointerup", onUp); addEventListener("pointercancel", onUp);
+  }
   function move(id, d) {
-    const i = cfg.order.indexOf(id), j = i + d;
-    if (j < 0 || j >= cfg.order.length) return;
-    [cfg.order[i], cfg.order[j]] = [cfg.order[j], cfg.order[i]];
+    // step past hidden widgets, so one press always moves it on screen
+    const vis = cfg.order.filter(w => !cfg.hidden.includes(w)), i = vis.indexOf(id), j = i + d;
+    if (i < 0 || j < 0 || j >= vis.length) return;
+    const a = cfg.order.indexOf(id), b = cfg.order.indexOf(vis[j]);
+    [cfg.order[a], cfg.order[b]] = [cfg.order[b], cfg.order[a]];
     changed();
   }
   function changed() { apply(); save(); }
@@ -220,13 +268,16 @@
       cfg = normalize(S && S.ui && S.ui.dashboard);
       loadedFrom = S && S.ui ? JSON.stringify(S.ui.dashboard) : null;
       $("#dashEdit").onclick = () => { editing = !editing; apply(); };
-      $("#dashReset").onclick = () => { cfg = normalize(null); changed(); };
+      $("#dashReset").onclick = () => {                     // layout only: the live values you picked stay
+        cfg = normalize({ values: cfg.values }); changed(); toast("Layout reset to the default.", "ok");
+      };
       $("#hudBtn").onclick = hudModal;
       $("#hudClose").onclick = () => { $("#hudModal").classList.add("hidden"); $("#hudFrame").removeAttribute("src"); };
-      const changed = () => { hudRefresh(); hudLive(); };
-      for (const id of ["hudLayout", "hudSize", "hudCorner", "obsSize", "hudClick"]) $("#" + id).onchange = changed;
-      $("#hudOpacity").oninput = changed;
-      $$("#hudShow input").forEach(i => { i.onchange = changed; });
+      // (its own name: this used to be called "changed" too, which hid the layout one and broke Reset layout)
+      const hudChanged = () => { hudRefresh(); hudLive(); };
+      for (const id of ["hudLayout", "hudSize", "hudCorner", "obsSize", "hudClick"]) $("#" + id).onchange = hudChanged;
+      $("#hudOpacity").oninput = hudChanged;
+      $$("#hudShow input").forEach(i => { i.onchange = hudChanged; });
       $("#obsCopy").onclick = async () => {
         try { await navigator.clipboard.writeText($("#obsUrl").value); toast("Copied. Paste it into an OBS Browser source.", "ok"); }
         catch (_) { $("#obsUrl").select(); toast("Press Ctrl+C to copy the address.", "info"); }

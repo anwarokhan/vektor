@@ -209,6 +209,10 @@
     $("#cadErr").classList.toggle("hidden", p.ok);
     $("#cadBody").classList.toggle("hidden", !p.ok);
     $("#cadSave").disabled = $("#cadSaveUse").disabled = !p.ok;
+    // nothing to save when it wasn't recognised: show only Cancel (renamed Close) and no empty badge
+    $("#cadSave").classList.toggle("hidden", !p.ok); $("#cadSaveUse").classList.toggle("hidden", !p.ok);
+    $("#cadConf").classList.toggle("hidden", !p.ok);
+    $("#cadCancel").textContent = p.ok ? "Cancel" : "Close";
     if (!p.ok) { $("#cadFound").textContent = p.found && p.found.length ? "Biggest parts in the model: " + p.found.join(", ") : ""; return; }
     $("#cadFound").textContent = "";
     $("#cadConf").textContent = Math.round(p.confidence * 100) + "% sure";

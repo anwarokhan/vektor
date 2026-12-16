@@ -68,9 +68,10 @@ def main():
 
             # customize: move, hide, pick values, persist
             pg.click("#dashEdit")
-            check(pg.locator(".dash-ctl").count() == 6, "Customize shows controls on every widget")
-            pg.locator('[data-w="session"] .dash-ctl button[title="Move earlier"]').click()
-            pg.locator('[data-w="gforce"] .dash-ctl button[title="Hide"]').click()
+            check(pg.locator(".dash-edit").count() == 6, "Customize shows controls on every widget")
+            pg.locator('[data-w="session"] .dash-handle').focus()
+            pg.keyboard.press("ArrowLeft")
+            pg.locator('[data-w="gforce"] .dash-edit button', has_text="Hide").click()
             check("G-forces" in pg.text_content("#dashTray"), "a hidden widget can be added back from the tray")
             pg.locator("#valsPick label", has_text="Hardest acceleration").locator("input").check()
             pg.screenshot(path=os.path.join(a.out, "drive-customize.png"), full_page=True)

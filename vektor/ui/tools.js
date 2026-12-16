@@ -188,14 +188,16 @@
     $("#wizModal").classList.add("hidden");
     wz = null;
   }
-  function wzCheck(ok, text, warn) { return el("li", { class: ok ? "ok" : (warn ? "warn" : "bad") }, el("i", {}, ok ? "✓" : "!"), text); }
+  function wzCheck(ok, text, warn) { return el("li", { class: ok ? "ok" : (warn ? "warn" : "bad") }, el("i", { "aria-hidden": "true" }, ok ? "✓" : warn ? "!" : "✕"), text); }
   async function wzRender() {
     if (!wz) return;
     const body = $("#wizBody"); body.innerHTML = "";
-    $$("#wizSteps li").forEach((li, i) => li.classList.toggle("on", i === wz.step));
+    $$("#wizSteps li").forEach((li, i) => { li.classList.toggle("on", i === wz.step); li.classList.toggle("done", i < wz.step); });
     $("#wizBack").disabled = wz.step === 0;
     $("#wizNext").textContent = wz.step === 3 ? "Finish" : "Next";
     const r = S.rig, sfx = r.kind === "sfx4";
+    $("#wizView").classList.toggle("hidden", wz.step !== 2);
+    if (wz.step === 2 && typeof rigViews !== "undefined" && rigViews.wizCanvas) rigViews.wizCanvas.dirty = true;
     if (wz.step === 0) {
       body.append(el("h4", {}, `Your rig: ${r.title}`));
       const list = el("ul", { class: "wz-checks" });
@@ -230,18 +232,18 @@
       const live = S.safety.state === "live";
       body.append(el("h4", {}, "Directions"),
         el("p", { class: "note tight" }, live
-          ? "Press Show me: the rig moves slowly one way at a quarter of its range, holds, and comes back. Say whether it matched."
-          : "Press Show me to watch it on screen. Arm the rig to check it for real; the movement is slow and small."));
+          ? "Press Show me: the rig moves slowly one way at a quarter of its range, holds, and comes back. Watch the real rig, compare it with the view above, and say whether it matched."
+          : "Press Show me and the view above sweeps that axis on screen (nothing is sent). To check the real rig, arm it: Show me then moves the rig slowly and a little, and you compare."));
       const tbl = el("div", { class: "wz-dirs" });
       for (const a of r.axes) {
         const res = wz.results[a];
         tbl.append(el("div", { class: "wz-dir" + (res === true ? " ok" : res === false ? " bad" : "") },
           el("b", {}, DIRS[a][0]), el("span", {}, DIRS[a][1]),
-          el("button", { class: "ghost", onclick: () => wzShow(a) }, S.test && S.test.axis === a ? "Stop" : "Show me"),
+          el("button", { class: "ghost", onclick: () => wzShow(a) }, wzShowing(a) ? "Stop" : "Show me"),
           el("button", { class: "ghost", onclick: () => { wz.results[a] = true; wzRender(); } }, "It matched"),
           el("button", { class: "ghost", onclick: () => wzWrong(a) }, "It went the other way")));
       }
-      body.append(tbl, el("p", { class: "note", id: "wzDirNote" }, ""));
+      body.append(tbl, el("p", { class: "note", id: "wzDirNote" }, wz.note || ""));
     } else {
       body.append(el("h4", {}, "All done"));
       const list = el("ul", { class: "wz-checks" });
@@ -253,11 +255,17 @@
       body.append(list, el("p", { class: "note" }, `Finish saves this setup to your rig profile "${S.rig_profile || "Default"}".`));
     }
   }
+  // Armed: the real rig does a slow, small move (test signal). Not armed: a screen-only sweep at most of the
+  // range, so the direction is easy to see; nothing is sent.
+  const wzShowing = a => (S.test && S.test.axis === a) || (demo.on && demo.axis === a);
   async function wzShow(axis) {
+    const armed = S.safety.state === "live";
     try {
-      if (S.test && S.test.axis === axis) await act("test_signal", { on: false }, true);
-      else await act("test_signal", { on: true, axis, amplitude: 0.25, period: 6, shape: "hold" }, true);
+      if (wzShowing(axis)) { if (demo.on) demo.on = false; else await act("test_signal", { on: false }, true); }
+      else if (armed) { demo.on = false; await act("test_signal", { on: true, axis, amplitude: 0.25, period: 6, shape: "hold" }, true); }
+      else { if (S.test) await act("test_signal", { on: false }, true); demo.start(axis, 0.8, 4); }
     } catch (_) {}
+    if (typeof syncDemoBtn === "function") syncDemoBtn();
     setTimeout(wzRender, 300);
   }
   async function backupOnce() {
@@ -284,7 +292,7 @@
       const why = { heave: "All four actuators moving the wrong way usually means the motor direction is set the other way round in the servo drives or the firmware.",
         pitch: "The front and back actuators are probably swapped: check that FL/FR are the ones at the front on the controller's outputs.",
         roll: "The left and right actuators are probably swapped: check that FL/RL are the ones on your left." }[axis];
-      wzRender(); setTimeout(() => { if (note()) note().textContent = why; }, 50);
+      wz.note = why; wzRender();
       return;
     }
     wzRender();
@@ -301,7 +309,7 @@
       wzClose();
     };
     // keep the controller step current while it's open
-    setInterval(() => { if (wz && wz.step === 1 && !$("#wizModal").classList.contains("hidden")) wzRender(); }, 1500);
+    setInterval(() => { if (wz && (wz.step === 1 || wz.step === 2) && !$("#wizModal").classList.contains("hidden")) wzRender(); }, 1500);
   }
 
   function boot() {
