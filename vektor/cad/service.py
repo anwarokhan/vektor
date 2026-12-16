@@ -121,8 +121,15 @@ def save(engine, body):
         ck = {k: upper[k] for k in ("model", "model_name", "length", "width", "com_forward", "com_side", "com_height", "com_from") if k in upper}
         return engine.do("rig_upper_model", {"target": target, "cockpit": ck}, wait=True, timeout=5)
     if p["kind"] == "knauf6":
+        ck = upper or body.get("cockpit") or {}
+        if not ck:
+            # no upper rig in the model: the standard one, scaled down for a desktop-size platform
+            k = min(1.0, max(0.15, float(o["fit"].get("rod_length", 320)) / 320.0))
+            if k < 0.8:
+                from ..core.rigs_config import HEX_COCKPIT
+                ck = {a: round(v * k, 1) for a, v in HEX_COCKPIT.items()}
         data = {"rig": "knauf6", "hex_layout": {"preset": "imported", "template": "custom", "legs": o["legs"],
-                                                "params": o["fit"], "cockpit": upper or body.get("cockpit") or {}}}
+                                                "params": o["fit"], "cockpit": ck}}
     else:
         stroke = float(body.get("stroke") or p.get("stroke") or 100)
         if not 10 <= stroke <= 500:

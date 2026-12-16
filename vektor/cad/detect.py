@@ -106,7 +106,12 @@ def best_matching(lows, ups, slender=()):
                     n += 1
                     break
         return n
-    spread, perm, L = max(near, key=lambda c: (spanned(c[1], c[2]), -c[2]))
+    # a model whose parts aren't quite mated (a rod end a few mm off its rod) can make a wrong pairing the most
+    # even one: also weigh pairings a little less even that the rods or actuators really span
+    loose = [c for c in sorted(cands, key=lambda c: c[0])[:60] if c[0] <= max(3.0, 0.15 * c[2])]
+    pool = near + [c for c in loose if c not in near]
+    tol = lambda c: max(1.0, 0.02 * c[2])
+    spread, perm, L = max(pool, key=lambda c: (spanned(c[1], c[2]), -round(c[0] / tol(c)), -c[2]))
     return spread, [(i, perm[i]) for i in range(6)], L
 
 
@@ -129,6 +134,50 @@ def frame(up, fwd, origin):
     def vec(v):
         return [round(dot(v, left), 5), round(dot(v, up), 5), round(dot(v, f), 5)]
     return to, vec
+
+
+def _spanned(lows, ups, pairs, L, slender):
+    """How many leg pairs have a slender part (rod, actuator body or tube) lying along them."""
+    n = 0
+    for i, j in pairs:
+        a, b = lows[i], ups[j]
+        d = unit(sub(b, a))
+        for p in slender:
+            if not 0.25 * L <= p.size <= 1.4 * L or abs(dot(p.axes[0], d)) < 0.97:
+                continue
+            off = sub(p.c, a)
+            if norm(sub(off, scl(d, dot(off, d)))) < max(15.0, 0.12 * L) and -0.1 * L <= dot(off, d) <= 1.1 * norm(sub(b, a)):
+                n += 1
+                break
+    return n
+
+
+def _along(p, a, b):
+    """Is part p lying along the leg a-b, between its joints (an actuator's body or tube)?"""
+    d = sub(b, a)
+    n = norm(d)
+    u = scl(d, 1 / n)
+    if abs(dot(p.axes[0], u)) < 0.8:
+        return False
+    off = sub(p.c, a)
+    t = dot(off, u)
+    return 0.05 * n < t < 0.95 * n and norm(sub(off, scl(u, t))) < max(20.0, 0.12 * n)
+
+
+def _capped(lows, ups, pairs, L, slender):
+    """How many leg pairs have a rod whose two ends sit right at the two joints (the joints are rod ends)."""
+    n = 0
+    tol = max(8.0, 0.06 * L)
+    for i, j in pairs:
+        a, b = lows[i], ups[j]
+        for p in slender:
+            if not 0.5 * L <= p.size <= 1.3 * L:
+                continue
+            e1, e2 = p.ends()
+            if min(max(norm(sub(e1, a)), norm(sub(e2, b))), max(norm(sub(e2, a)), norm(sub(e1, b)))) < tol:
+                n += 1
+                break
+    return n
 
 
 def _cluster_by_height(pts, up, tol=6.0):
@@ -190,9 +239,12 @@ def detect_hexapod(parts):
     best = None
     sig_of = {tuple(round(v, 3) for v in p[0]): p[2].sig() for p in pts}
     slender = [p for p in parts if p.half[0] >= 2.5 * p.half[1]]
-    for up in axes:
+    # A model saved part way through a move has its joints at slightly different heights (cranks turned,
+    # platform tilted): try a tight grouping first, then looser ones
+    seen_rows = set()
+    for up, tol in [(a, t) for t in (6.0, 25.0, 60.0) for a in axes]:
         rows = []
-        for h, row in _cluster_by_height([p[0] for p in pts], up):
+        for h, row in _cluster_by_height([p[0] for p in pts], up, tol):
             if len(row) == 6:
                 rows.append([h, row])
                 continue
@@ -201,11 +253,30 @@ def detect_hexapod(parts):
             for q in row:
                 by.setdefault(sig_of.get(tuple(round(v, 3) for v in q)), []).append(q)
             rows += [[sum(dot(q, up) for q in g) / 6, g] for g in by.values() if len(g) == 6]
+        if tol > 6.0:
+            # each kind of repeated part on its own: six copies are one row, twelve are a lower and an upper six
+            # (rod ends at both ends of the rods), however much a posed model has moved them
+            by = {}
+            for q, _, part in pts:
+                by.setdefault(part.sig(), []).append(q)
+            for g in by.values():
+                g = sorted(g, key=lambda q: dot(q, up))
+                for row in ([g] if len(g) == 6 else [g[:6], g[6:]] if len(g) == 12 else []):
+                    rows.append([sum(dot(q, up) for q in row) / 6, row])
         for ra, rb in itertools.combinations(rows, 2):
+            key = (tuple(up), frozenset(tuple(round(v, 3) for v in q) for q in ra[1] + rb[1]))
+            if key in seen_rows:
+                continue                          # already scored at a tighter grouping
+            seen_rows.add(key)
             lo, hi = (ra, rb) if ra[0] < rb[0] else (rb, ra)
             spread, pairs, L = best_matching(lo[1], hi[1], slender)
-            if not (80 <= L <= 2500) or spread > max(3.0, 0.02 * L):
+            if not (80 <= L <= 2500):
                 continue
+            if spread > max(3.0, 0.02 * L):
+                # linear actuators in a posed model are at different lengths; accept that only when an actuator
+                # really runs between every pair of joints
+                if spread > 0.3 * L or _spanned(lo[1], hi[1], pairs, L, slender) < 6:
+                    continue
             rise = hi[0] - lo[0]
             if rise < 0.4 * L or not (_ring_ok(lo[1], up) and _ring_ok(hi[1], up)):
                 continue
@@ -213,7 +284,10 @@ def detect_hexapod(parts):
             hint = sum(1 for o in own if o is not None and hinted.get(id(o)))
             anti = sum(1 for o in own if o is not None and id(o) in unhinted)
             size_ok = sum(1 for o in own if o is not None and 25 <= o.size <= 120)
-            score = rise + 0.2 * L - 40 * spread + 25 * hint - 25 * anti + 8 * size_ok
+            span = _spanned(lo[1], hi[1], pairs, L, slender)       # a rod or actuator really joins each pair
+            capped = _capped(lo[1], hi[1], pairs, L, slender)      # ... and ends right at both joints
+            uneven = 40 * min(spread, 5.0) + 10 * max(0.0, spread - 5.0)
+            score = rise + 0.2 * L - uneven + 25 * hint - 25 * anti + 8 * size_ok + 30 * span + 60 * capped
             if best is None or score > best[0]:
                 best = (score, up, lo[1], hi[1], pairs, L, hint)
     if best is None:
@@ -242,9 +316,15 @@ def detect_hexapod(parts):
         up = scl(up, -1)
         lows, ups = ups, lows
         pairs = [(j, i) for i, j in pairs]
-    legs, evidence, warnings = [], [f"6 rods {L:.1f} mm long, all within {max(abs(norm(sub(ups[j], lows[i])) - L) for i, j in pairs):.1f} mm"], []
+    spread = max(abs(norm(sub(ups[j], lows[i])) - L) for i, j in pairs)
+    legs, evidence, warnings = [], [f"6 rods {L:.1f} mm long, all within {spread:.1f} mm"], []
+    if spread > max(3.0, 0.02 * L):
+        warnings.append(f"The model was saved part way through a move: the legs differ by up to {spread:.0f} mm. "
+                        "Vektor takes the platform as it sits in the model as the neutral pose; set the model to its "
+                        "home position before exporting if that isn't level.")
     arms = [g for g in groups(parts, 6, 40, 700)]
     drives = [g for g in groups(parts, 6, 60, 900) if any(DRIVE_WORDS.search(p.label()) for p in g)]
+    leg_dirs = [unit(sub(ups[j], lows[i])) for i, j in pairs]
     for i, j in pairs:
         lo, hi = lows[i], ups[j]
         leg = {"lower": lo, "upper": hi, "rotary": False}
@@ -259,8 +339,10 @@ def detect_hexapod(parts):
                 near = min(norm(sub(e1, lo)), norm(sub(e2, lo)))
                 if near > max(25.0, 0.3 * p.size) or p.size > 0.95 * L or p.half[0] < 1.8 * p.half[1]:
                     continue
-                if abs(dot(p.axes[0], along)) > 0.8:
-                    continue                      # lined up with the leg: the actuator's own body, not a crank
+                if any(_along(p, lows[ii], ups[jj]) for ii, jj in pairs):
+                    continue                      # lying along a leg, between its joints: an actuator body, not a crank
+                if p.size < 0.22 * L:
+                    continue                      # far shorter than any crank for this rod: a joint or a clamp
                 score = 100 * p.hinted(ARM_WORDS) + p.size - 2 * near
                 if arm is None or score > arm[0]:
                     arm = (score, p)
@@ -293,7 +375,7 @@ def detect_hexapod(parts):
         evidence.append(f"6 crank arms, {sum(g['arm_len'] for g in legs) / 6:.1f} mm on average")
     evidence.append("Heights are measured from the lowest point of the model")
     # origin on the floor under the platform centre
-    floor = min(p.low(up) for p in parts)
+    floor = min(p.low(up) for p in parts if p.leaf)        # an assembly's own box can be far off; its parts aren't
     c = mean(ups)
     origin = sub(c, scl(up, dot(c, up) - floor))
     # forward options: towards each top-joint pair and the gaps between them
@@ -352,7 +434,7 @@ def detect_sfx4(parts):
     by_count, by_vol = len(below) > len(others) / 2, vol_below > vol_all / 2
     if others and ((k in (1, 2) and by_count and by_vol) or (k == 0 and by_vol)):
         up = scl(up, -1)
-    floor = min(p.low(up) for p in parts)
+    floor = min(p.low(up) for p in parts if p.leaf)
     c = mean([p.c for p in g])
     origin = sub(c, scl(up, dot(c, up) - floor))
     stroke = None
@@ -503,7 +585,9 @@ def classify(parts, det):
     for p in solid:
         lo, hi = p.low(up), _high(p, up)
         far = max(max(abs(dot(sub(q, c), x)), abs(dot(sub(q, c), y))) for q in _box_corners(p))
-        if lo >= top_h - 10 and lo <= top_h + 140 and hi - lo <= 60 and far <= 1.8 * reach and p.half[1] >= 0.5 * reach:
+        span = math.hypot(dot(sub(p.c, c), x), dot(sub(p.c, c), y)) + p.half[0]      # a round plate's box corners overstate it
+        ch = dot(p.c, up)
+        if top_h - 40 <= ch <= top_h + 150 and p.half[2] <= 30 and span <= 1.6 * reach and p.half[1] >= 0.5 * reach:
             kinds[id(p)] = "platform"                 # the top plate the joints hang from
         elif lo >= top_h + 25:
             kinds[id(p)] = "upper"

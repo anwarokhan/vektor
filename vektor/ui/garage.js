@@ -318,7 +318,12 @@
     } else if (p.kind === "sfx4") {
       const stroke = Math.max(10, Math.min(500, +$("#cadStroke").value || 100));
       cfg = cfgFor({ rig: "sfx4", sfx4_layout: up ? { ...o.sfx4_layout, cockpit: up } : o.sfx4_layout, sfx4_config: { travel: stroke, center: stroke / 2, margin: Math.max(1, stroke * 0.05) } });
-    } else cfg = cfgFor({ rig: "knauf6", hex_layout: { preset: "imported", legs: o.legs, ...(up ? { cockpit: up } : {}) } });
+    } else {
+      // no upper rig in the model: the standard one, scaled down for a desktop-size platform (as saving does)
+      const k = Math.min(1, Math.max(0.15, ((o.fit && o.fit.rod_length) || 320) / 320));
+      const std = { length: 1360 * k, width: 605 * k, forward: 290 * k, side: 0 };
+      cfg = cfgFor({ rig: "knauf6", hex_layout: { preset: "imported", legs: o.legs, cockpit: up || (k < 0.8 ? std : undefined) } });
+    }
     previewView.setRig(cfg);
     previewView.setFrame({ key: "cad", t: 0, pose: ZERO, mode: "idle", tone: "info", label: "IMPORT PREVIEW · CHECK THE FRONT ARROW" });
     previewView.dirty = true;

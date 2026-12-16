@@ -205,6 +205,11 @@ def propose(path):
                 "warnings": ["There's no motion platform in this model. Pick which rig it sits on; the rig's own legs or "
                              "actuators stay as they are."], "groups": options[0].pop("_groups")}
     big = sorted({p.label() for p in parts if p.size > 100})[:12]
+    if sum(1 for p in parts if p.leaf) <= 3:
+        return {"ok": False, "source": src, "found": big,
+                "error": "This file is a single part (the whole rig merged into one or a few solids), not an assembly, so "
+                         "Vektor can't tell the legs, joints and plates apart. Export the assembly instead, with each part "
+                         "kept separate (in Fusion, export the top-level component; in SolidWorks, save the .SLDASM as STEP)."}
     return {"ok": False, "source": src,
             "error": "Vektor couldn't find six legs (rods with joints at both ends) or four upright actuators in this model. "
                      "Check that the rig is one assembly with each joint and actuator as its own part, or enter the numbers by hand.",

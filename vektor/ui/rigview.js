@@ -465,6 +465,7 @@
       this.mbox = { cx, cy, z, sx, sy };
     }
     buildSfx4(cfg) {
+      this.frontY = null; this.ps = 1;
       const L = cfg.layout, c = cfg.config;
       const pts = ["fl", "fr", "rl", "rr"].map(k => [-L.positions[k][0], L.positions[k][1]]);
       const cx = pts.reduce((s, p) => s + p[0], 0) / 4, cy = pts.reduce((s, p) => s + p[1], 0) / 4;
@@ -502,6 +503,10 @@
       else if (lay.preset === "imported" && Array.isArray(lay.legs) && lay.legs.length >= 6) legs = lay.legs;
       else { legs = cfg.cad.legs; outline = cfg.cad.top_outline; }
       this.legs = legs.map(L => M.prepLeg({ ...L, rotary: L.rotary !== false && !!L.axis }));
+      // motors, rods and joints drawn to the rig's own size: a desktop servo platform isn't a seat mover
+      const rodAvg = legs.reduce((a, L) => a + M.len(M.sub(L.upper, L.lower)), 0) / Math.max(1, legs.length);
+      this.ps = Math.max(0.2, Math.min(1.6, rodAvg / 320));
+      this.frontY = Math.max(...legs.map(L => Math.max(L.pivot ? L.pivot[2] : L.lower[2], L.upper[2]))) + 40;
       this.legsOk = legs.every(L => L.reach !== false);
       const tops = this.legs.map(L => L.up);
       this.pivot = tops.reduce((s, p) => M.add(s, M.scl(p, 1 / tops.length)), [0, 0, 0]);
@@ -538,7 +543,8 @@
         for (const f of s.feet) pts.push([f[0] - 50, f[1] - 50, 0], [f[0] + 50, f[1] + 50, 0]);
       } else {
         for (const L of this.legs) pts.push(L.pv, L.up, [L.pv[0], L.pv[1], 0]);
-        for (const x of [b.x0, b.x1]) for (const y of [b.y0, b.y1]) pts.push([x, y, b.z], [x, y, tall]);
+        if (this.cockpit) for (const x of [b.x0, b.x1]) for (const y of [b.y0, b.y1]) pts.push([x, y, b.z], [x, y, tall]);
+        else pts.push([0, this.frontY + 230, 0]);              // only the platform and its FRONT arrow
       }
       if (this.model && this.cockpit) for (const it of this.model.items) {
         if (it.g === "screens" && !this.screens) continue;
@@ -1051,9 +1057,11 @@
       const D = 470 * k, sy = y0 + L * 0.27, wy = y0 + L * 0.665;           // seat pan depth and centre, wheel deck
       const pr = 40 * D2R, Lp = 300 * k, pyF = y1 - P / 2, pyB = pyF - Lp * Math.cos(pr) - P / 2;   // pedal plate
       if (!this.cockpit || box.markerOnly) {                                         // upper rig hidden: just say where forward is
-        const fa = X.at([cx, y1 + 50, z + 6]), fb = X.at([cx, y1 + 210, z + 6]);
-        this.tube(fa, fb, 9, pal.ok, { round: true });
-        for (const sg of [-1, 1]) this.tube(fb, X.at([cx + sg * 40, y1 + 160, z + 6]), 9, pal.ok, { round: true });
+        const hid = !this.cockpit && this.frontY != null, yA = hid ? this.frontY : y1, zA = hid ? 6 : z + 6, ax0 = hid ? 0 : cx;
+        const k = hid ? Math.max(0.35, Math.min(1, this.ps || 1)) : 1;
+        const fa = X.at([ax0, yA + 50 * k, zA]), fb = X.at([ax0, yA + 210 * k, zA]);
+        this.tube(fa, fb, 9 * k, pal.ok, { round: true });
+        for (const sg of [-1, 1]) this.tube(fb, X.at([ax0 + sg * 40 * k, yA + 160 * k, zA]), 9 * k, pal.ok, { round: true });
         this.text(fb, "FRONT", pal.ok, { dx: 10, small: true });
         return;
       }
@@ -1115,7 +1123,7 @@
       this.line(c, foot, [...pal.warn, 0.75], 1.2, [4, 4]);
       this.ring(foot, X.dir([0, 0, 1]), 26, 2, pal.warn);
       this.ring(X.at([0, 0, this.pivot[2]]), X.dir([0, 0, 1]), 14, 2, pal.acc);
-      this.ball(c, 20, pal.warn);
+      this.ball(c, 20 * Math.min(1, this.ps || 1), pal.warn);
       if (this.labels) this.text(c, "Centre of mass", pal.warn, { dx: 14, small: true });
     }
 
@@ -1287,19 +1295,20 @@
           worst = Math.max(worst, s.reach ? s.rodError : 0);
           s.reach = real[i];
           const hub = M.add(L.pv, M.scl(L.ax, L.off));
-          const motorC = M.sub(L.pv, M.scl(L.ax, 70)), side = M.norm(M.cross(L.ax, [0, 0, 1]));
-          this.box(motorC, [L.ax, side, [0, 0, 1]], [70, 45, 45], pal.metal);
-          this.tube([L.pv[0], L.pv[1], 0], [L.pv[0], L.pv[1], Math.max(0, L.pv[2] - 50)], 14, pal.frame);
-          this.tube(hub, s.foot, 13, mix(pal.metal, pal.acc, 0.55));                      // crank arm
-          this.ball(hub, 16, pal.metal);
-          this.tube(s.foot, T, 7, s.reach ? mix(pal.chrome, pal.acc2, 0.35) : pal.warn);  // rod
-          this.ball(s.foot, 12, pal.chrome); this.ball(T, 12, pal.chrome);
+          const k = this.ps, motorC = M.sub(L.pv, M.scl(L.ax, 70 * k)), side = M.norm(M.cross(L.ax, [0, 0, 1]));
+          this.box(motorC, [L.ax, side, [0, 0, 1]], [70 * k, 45 * k, 45 * k], pal.metal);
+          this.tube([L.pv[0], L.pv[1], 0], [L.pv[0], L.pv[1], Math.max(0, L.pv[2] - 50 * k)], 14 * k, pal.frame);
+          this.tube(hub, s.foot, 13 * k, mix(pal.metal, pal.acc, 0.55));                      // crank arm
+          this.ball(hub, 16 * k, pal.metal);
+          this.tube(s.foot, T, Math.max(2, 7 * k), s.reach ? mix(pal.chrome, pal.acc2, 0.35) : pal.warn);  // rod
+          this.ball(s.foot, 12 * k, pal.chrome); this.ball(T, 12 * k, pal.chrome);
         } else {
           const len = M.len(M.sub(T, L.base)), dir = M.norm(M.sub(T, L.base));
           const sleeveEnd = M.add(L.base, M.scl(dir, L.mid * 0.55));
-          this.tube(L.base, sleeveEnd, 26, pal.metal);
-          this.tube(sleeveEnd, T, 14, pal.chrome);
-          this.ball(L.base, 16, pal.metal); this.ball(T, 12, pal.chrome);
+          const k = this.ps;
+          this.tube(L.base, sleeveEnd, 26 * k, pal.metal);
+          this.tube(sleeveEnd, T, 14 * k, pal.chrome);
+          this.ball(L.base, 16 * k, pal.metal); this.ball(T, 12 * k, pal.chrome);
           if (this.labels) this.text(M.scl(M.add(L.base, T), 0.5), `${i + 1} ${(len - L.mid >= 0 ? "+" : "")}${(len - L.mid).toFixed(0)}`, pal.mut, { mono: true, small: true });
         }
         if (this.labels && L.rotary) this.text(L.pv, String(i + 1), pal.mut, { mono: true, small: true, dy: 18 });
@@ -1307,7 +1316,8 @@
       // the top platform: profile between neighbouring top joints, a plate, posts up to the cockpit frame
       const ring = this.topRing.map(i => tops[i]), top0 = this.topRing.map(i => this.legs[i].up);
       this.face(ring, mix(pal.frame, pal.metal, 0.4), { alpha: 0.6, edge: [...mix(pal.metal, pal.text, 0.35), 0.5], lw: 1 });
-      for (let i = 0; i < top0.length; i++) this.beamX(X, top0[i], top0[(i + 1) % top0.length], 40, 40, pal.frame, { edgeA: 0.3 });
+      const bw = 40 * Math.min(1, this.ps);
+      for (let i = 0; i < top0.length; i++) this.beamX(X, top0[i], top0[(i + 1) % top0.length], bw, bw, pal.frame, { edgeA: 0.3 });
       if (this.outline) this.face(this.outline.map(p => X.at(p)), pal.metal, { alpha: 0.1, edge: [...mix(pal.metal, pal.text, 0.3), 0.45] });
       if (this.cockpit && !(this.model && this.model.extrusion))
         for (const [x, y] of this.posts || []) this.beamX(X, [x, y, this.pivot[2] + 20], [x, y, this.cockpitBox.z], 40, 40, pal.frame);
