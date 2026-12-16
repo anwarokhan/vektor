@@ -124,6 +124,28 @@ def fitting_key(p, k):
     return "/".join(segs[:-1]) or (p.product or p.name or "Part")
 
 
+def plate_outline(p, most=32):
+    """A flat part's real outline (a gusset is a triangle, not its box): the corners of its outline in the
+    plate's own axes, mm from its centre, simplified to at most `most` points. None if it can't be measured."""
+    vt = p.vtx()
+    if len(vt) < 3:
+        return None
+    flat = [(D.dot(D.sub(q, p.c), p.axes[0]), D.dot(D.sub(q, p.c), p.axes[1])) for q in vt]
+    H = _hull(flat)
+    if len(H) < 3:
+        return None
+    while len(H) > most:          # drop the corner that changes the outline least
+        areas = []
+        for i in range(len(H)):
+            a, b, c = H[i - 1], H[i], H[(i + 1) % len(H)]
+            areas.append(abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])))
+        H.pop(min(range(len(H)), key=lambda i: areas[i]))
+    area = abs(sum(H[i - 1][0] * H[i][1] - H[i][0] * H[i - 1][1] for i in range(len(H)))) / 2
+    if area > 0.9 * 4 * p.half[0] * p.half[1]:
+        return None               # it's the rectangle its box already draws
+    return [[round(x, 1), round(y, 1)] for x, y in H]
+
+
 def kind_of(p):
     lab = (p.path or "") + " " + (p.product or "")
     leaf = (p.path or "").split("/")[-1] + " " + (p.product or "")
@@ -287,6 +309,10 @@ def build(parts, to, up, cad_up=None):
             continue                                   # bolts, nuts, washers: too small to matter in the view
         k = "plate" if p.half[2] < 0.2 * p.half[1] and p.half[1] > 25 else "part"
         it = {"t": "box", "k": k, "c": r1(to(p.c)), "ax": [r4(D.unit(vec(x))) for x in p.axes], "half": [round(h, 1) for h in p.half]}
+        if k == "plate":
+            poly = plate_outline(p)
+            if poly:
+                it["poly"] = poly
         if id(p) in scr:
             it["g"] = "screens"
         out.append(([id(p)], it))

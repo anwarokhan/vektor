@@ -912,7 +912,7 @@
           case "pedals": this.pedalsAt(lo, hi, pal); break;
           case "shifter": case "handbrake": this.leverAt(lo, hi, it.k, pal); break;
           case "accessory": this.box(c, ax, h, dark, { edgeA: 0.12 }); break;
-          case "plate": this.box(c, ax, h, shade(alu, 0.85), { edgeA: 0.12 }); break;
+          case "plate": if (it.poly) this.slab(c, ax, it.poly, h[2], shade(alu, 0.85)); else this.box(c, ax, h, shade(alu, 0.85), { edgeA: 0.12 }); break;
           case "frame": if (show.frame) this.box(c, ax, h, pal.frame, { edgeA: 0.15 }); break;
           default: this.box(c, ax, h, shade(pal.metal, 1.1), { edgeA: 0.12 });
         }
@@ -973,6 +973,21 @@
         }
       };
       cap(0, -1); cap(1, 1);
+    }
+    /* a flat plate cut to its real outline (a gusset, a bracket): the outline in its own axes, extruded */
+    slab(c, ax, poly, t, col) {
+      const P = (q, s) => M.add(c, M.add(M.scl(ax[0], q[0]), M.add(M.scl(ax[1], q[1]), M.scl(ax[2], s * t))));
+      const o = { gloss: 0.35 };
+      this.poly(poly.map(q => P(q, 1)), col, { n: [ax[2]], ...o });
+      this.poly(poly.map(q => P(q, -1)), col, { n: [M.scl(ax[2], -1)], ...o });
+      for (let i = 0; i < poly.length; i++) {
+        const a = poly[i], b = poly[(i + 1) % poly.length], e = [b[0] - a[0], b[1] - a[1]], l = Math.hypot(e[0], e[1]);
+        if (l < 1e-6) continue;
+        let n = M.add(M.scl(ax[0], e[1] / l), M.scl(ax[1], -e[0] / l));
+        const mid = M.scl(M.add(P(a, 0), P(b, 0)), 0.5);
+        if (M.dot(n, M.sub(mid, c)) < 0) n = M.scl(n, -1);
+        this.poly([P(a, -1), P(b, -1), P(b, 1), P(a, 1)], shade(col, 0.9), { n: [n], ...o });
+      }
     }
     /* a monitor: dark bezel, the glass on the side facing the driver, and a mounting block behind */
     monitor(c, ax, h, toward, pal) {
